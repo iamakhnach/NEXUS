@@ -1,0 +1,10 @@
+.toolchain/
+build/
+.build/
+.local/
+.claude/
+.DS_Store
+*.dmg
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

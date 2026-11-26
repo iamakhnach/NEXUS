@@ -1,0 +1,72 @@
+import SwiftUI
+import AppKit
+
+/// Карточка с цветами текущей темы.
+public struct CardView<Content: View>: View {
+    @EnvironmentObject private var themes: ThemeStore
+    private let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    public var body: some View {
+        let p = themes.palette
+        content
+            .padding(14)
+            .background(p.card)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.border, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+public struct StatusDot: View {
+    public let color: Color
+    public init(color: Color) { self.color = color }
+    public var body: some View { Circle().fill(color).frame(width: 8, height: 8) }
+}
+
+/// Пустое состояние раздела.
+public struct EmptyStateView: View {
+    @EnvironmentObject private var themes: ThemeStore
+    let systemImage: String
+    let title: String
+    let message: String
+    let expand: Bool
+
+    public init(systemImage: String, title: String, message: String, expand: Bool = true) {
+        self.systemImage = systemImage; self.title = title; self.message = message; self.expand = expand
+    }
+
+    public var body: some View {
+        let p = themes.palette
+        VStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.system(size: 38, weight: .light))
+                .foregroundColor(p.textSecondary)
+            Text(title).font(.title3.weight(.semibold)).foregroundColor(p.text)
+            Text(message)
+                .font(.callout)
+                .foregroundColor(p.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 380)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: expand ? .infinity : nil)
+    }
+}
+
+/// Нужен, чтобы настроить окно: прозрачный заголовок, перетаскивание за фон,
+/// автосохранение размера и положения.
+struct WindowConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
+            window.setFrameAutosaveName("NEXUSMainWindow")
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
