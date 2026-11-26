@@ -168,9 +168,13 @@ struct ChatMessageRow: View {
         if !message.reasoning.isEmpty {
             let visible = showReasoning ?? g.showReasoning
             VStack(alignment: .leading, spacing: 4) {
-                Button { showReasoning = !visible } label: {
-                    Label(visible ? L10n.t("ai.chat.reasoning.hide") : L10n.t("ai.chat.reasoning.show"), systemImage: visible ? "chevron.down" : "chevron.right").font(.caption)
-                }.buttonStyle(.plain).foregroundColor(p.textSecondary)
+                HStack(spacing: 10) {
+                    Button { showReasoning = !visible } label: {
+                        Label(visible ? L10n.t("ai.chat.reasoning.hide") : L10n.t("ai.chat.reasoning.show"), systemImage: visible ? "chevron.down" : "chevron.right").font(.caption)
+                    }.buttonStyle(.plain).foregroundColor(p.textSecondary)
+                    // Копируется рассуждение целиком, даже когда блок свёрнут.
+                    CopyButton(text: message.reasoning).font(.caption).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.reasoning.copy"))
+                }
                 if visible {
                     SelectableText(attributed: AttrCache.get("r|\(style.cacheKey)|" + message.reasoning) {
                         let ps = NSMutableParagraphStyle(); ps.lineSpacing = 2
