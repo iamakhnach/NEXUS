@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="NEXUS — управление серверами и собственная ИИ-студия" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>NEXUS — управление серверами и собственная ИИ-студия</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14161b"/><stop offset="1" stop-color="#1f2230"/></linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e8cff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+<linearGradient id="accv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e8cff" stop-opacity=".28"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".12"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#6e8cff" stop-opacity=".35"/><stop offset="1" stop-color="#6e8cff" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity=".05"/></pattern>
+<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8b93b8"/></marker>
+</defs>
+<rect width="1280" height="420" rx="24" fill="url(#bg)"/>
+<rect width="1280" height="420" rx="24" fill="url(#dots)"/>
+<circle cx="1040" cy="210" r="320" fill="url(#glow)"/><line x1="64.0" y1="192.0" x2="130" y2="96.0" stroke="url(#acc)" stroke-width="6.0" stroke-linecap="round"/><line x1="130" y1="96.0" x2="196.0" y2="192.0" stroke="url(#acc)" stroke-width="6.0" stroke-linecap="round"/><line x1="64.0" y1="192.0" x2="196.0" y2="192.0" stroke="url(#acc)" stroke-width="6.0" stroke-linecap="round"/><circle cx="64.0" cy="192.0" r="21.0" fill="#14161b" stroke="url(#acc)" stroke-width="6.0"/><circle cx="64.0" cy="192.0" r="8.75" fill="#6e8cff"/><circle cx="130" cy="96.0" r="21.0" fill="#14161b" stroke="url(#acc)" stroke-width="6.0"/><circle cx="130" cy="96.0" r="8.75" fill="#a78bfa"/><circle cx="196.0" cy="192.0" r="21.0" fill="#14161b" stroke="url(#acc)" stroke-width="6.0"/><circle cx="196.0" cy="192.0" r="8.75" fill="#4fd18b"/><text x="230" y="150" font-size="92" fill="#ffffff" font-weight="800" text-anchor="start" letter-spacing="2">NEXUS</text>
+<text x="64" y="244" font-size="24" fill="#e8eaf2" font-weight="600" text-anchor="start" >Нативное macOS-приложение для Linux-серверов по SSH</text>
+<text x="64" y="284" font-size="24" fill="url(#acc)" font-weight="700" text-anchor="start" >и ИИ-студия для ваших собственных моделей</text>
+<rect x="64" y="350" width="103.60000000000001" height="30" rx="15" fill="#6e8cff" fill-opacity=".16" stroke="#6e8cff" stroke-opacity=".5"/><text x="115.80000000000001" y="370" font-size="14" fill="#6e8cff" font-weight="600" text-anchor="middle" >macOS 13+</text>
+<rect x="179.60000000000002" y="350" width="154.0" height="30" rx="15" fill="#a78bfa" fill-opacity=".16" stroke="#a78bfa" stroke-opacity=".5"/><text x="256.6" y="370" font-size="14" fill="#a78bfa" font-weight="600" text-anchor="middle" >Swift · SwiftUI</text>
+<rect x="345.6" y="350" width="53.2" height="30" rx="15" fill="#4fd18b" fill-opacity=".16" stroke="#4fd18b" stroke-opacity=".5"/><text x="372.20000000000005" y="370" font-size="14" fill="#4fd18b" font-weight="600" text-anchor="middle" >SSH</text>
+<rect x="410.8" y="350" width="103.60000000000001" height="30" rx="15" fill="#f5b84b" fill-opacity=".16" stroke="#f5b84b" stroke-opacity=".5"/><text x="462.6" y="370" font-size="14" fill="#f5b84b" font-weight="600" text-anchor="middle" >llama.cpp</text>
+<rect x="526.4" y="350" width="170.8" height="30" rx="15" fill="#f472b6" fill-opacity=".16" stroke="#f472b6" stroke-opacity=".5"/><text x="611.8" y="370" font-size="14" fill="#f472b6" font-weight="600" text-anchor="middle" >Русский интерфейс</text>
+<rect x="790" y="70" width="420" height="270" rx="18" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".12"/><rect x="790" y="70" width="420" height="270" rx="18" fill="url(#accv)"/><text x="814" y="110" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >NEXUS Ops Assistant</text>
+<text x="814" y="132" font-size="13" fill="#9aa3c7" font-weight="400" text-anchor="start" >своя модель · Q8_0 · 7B · контекст 64K</text>
+<rect x="1100" y="92" width="88" height="26" rx="13" fill="#4fd18b" fill-opacity=".18" stroke="#4fd18b" stroke-opacity=".6"/><text x="1144" y="110" font-size="13" fill="#4fd18b" font-weight="700" text-anchor="middle" >Работает</text>
+<text x="814" y="178" font-size="12" fill="#8b93b8" font-weight="400" text-anchor="start" >Скорость</text>
+<text x="814" y="204" font-size="18" fill="#ffffff" font-weight="700" text-anchor="start" >38,4 ток/с</text>
+<text x="946" y="178" font-size="12" fill="#8b93b8" font-weight="400" text-anchor="start" >Промпт</text>
+<text x="946" y="204" font-size="18" fill="#ffffff" font-weight="700" text-anchor="start" >412 ток/с</text>
+<text x="1078" y="178" font-size="12" fill="#8b93b8" font-weight="400" text-anchor="start" >Слоёв на GPU</text>
+<text x="1078" y="204" font-size="18" fill="#ffffff" font-weight="700" text-anchor="start" >28 / 28</text>
+<g transform="translate(814,230)"><path d="M0,40 C20,30 30,48 50,34 S80,10 100,26 S140,44 160,22 S200,6 220,18 S260,40 280,16 S330,8 372,14" fill="none" stroke="#6e8cff" stroke-width="3" stroke-linecap="round"/><path d="M0,40 C20,30 30,48 50,34 S80,10 100,26 S140,44 160,22 S200,6 220,18 S260,40 280,16 S330,8 372,14 L372,60 L0,60 z" fill="#6e8cff" fill-opacity=".12"/></g><text x="814" y="320" font-size="13" fill="#9aa3c7" font-weight="400" text-anchor="start" font-family="Menlo, Consolas, monospace">http://127.0.0.1:8081/v1</text>
+</svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="620" viewBox="0 0 1280 620" role="img" aria-label="Разделы NEXUS" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Разделы NEXUS</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14161b"/><stop offset="1" stop-color="#1f2230"/></linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e8cff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+<linearGradient id="accv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e8cff" stop-opacity=".28"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".12"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#6e8cff" stop-opacity=".35"/><stop offset="1" stop-color="#6e8cff" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity=".05"/></pattern>
+<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8b93b8"/></marker>
+</defs>
+<rect width="1280" height="620" rx="24" fill="url(#bg)"/>
+<rect width="1280" height="620" rx="24" fill="url(#dots)"/>
+<text x="64" y="70" font-size="34" fill="#ffffff" font-weight="800" text-anchor="start" >Всё для сервера — в одном окне</text>
+<text x="64" y="102" font-size="17" fill="#9aa3c7" font-weight="400" text-anchor="start" >Двенадцать разделов: от мониторинга до собственной ИИ-студии</text>
+<rect x="64" y="132" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="98" cy="170" r="16" fill="#6e8cff" fill-opacity=".18"/><circle cx="98" cy="170" r="6" fill="#6e8cff"/><text x="126" y="176" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Обзор</text>
+<text x="88" y="218" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >CPU, RAM, GPU, диски — вживую</text>
+<rect x="360" y="132" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="394" cy="170" r="16" fill="#6e8cff" fill-opacity=".18"/><circle cx="394" cy="170" r="6" fill="#6e8cff"/><text x="422" y="176" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Метрики</text>
+<text x="384" y="218" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >история на агенте (Go)</text>
+<rect x="656" y="132" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="690" cy="170" r="16" fill="#6e8cff" fill-opacity=".18"/><circle cx="690" cy="170" r="6" fill="#6e8cff"/><text x="718" y="176" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Процессы</text>
+<text x="680" y="218" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >поиск и сортировка по CPU и памяти</text>
+<rect x="952" y="132" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="986" cy="170" r="16" fill="#6e8cff" fill-opacity=".18"/><circle cx="986" cy="170" r="6" fill="#6e8cff"/><text x="1014" y="176" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Сеть</text>
+<text x="976" y="218" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >сетевые интерфейсы и трафик</text>
+<rect x="64" y="272" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="98" cy="310" r="16" fill="#4fd18b" fill-opacity=".18"/><circle cx="98" cy="310" r="6" fill="#4fd18b"/><text x="126" y="316" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Файлы</text>
+<text x="88" y="358" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >SFTP, перетаскивание</text>
+<rect x="360" y="272" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="394" cy="310" r="16" fill="#4fd18b" fill-opacity=".18"/><circle cx="394" cy="310" r="6" fill="#4fd18b"/><text x="422" y="316" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Терминал</text>
+<text x="384" y="358" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >вкладки, разделение, tmux</text>
+<rect x="656" y="272" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="690" cy="310" r="16" fill="#4fd18b" fill-opacity=".18"/><circle cx="690" cy="310" r="6" fill="#4fd18b"/><text x="718" y="316" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Службы</text>
+<text x="680" y="358" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >systemd: статус и журналы</text>
+<rect x="952" y="272" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="986" cy="310" r="16" fill="#4fd18b" fill-opacity=".18"/><circle cx="986" cy="310" r="6" fill="#4fd18b"/><text x="1014" y="316" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Пользователи</text>
+<text x="976" y="358" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >учётные записи и группы</text>
+<rect x="64" y="412" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="98" cy="450" r="16" fill="#f5b84b" fill-opacity=".18"/><circle cx="98" cy="450" r="6" fill="#f5b84b"/><text x="126" y="456" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Планировщик</text>
+<text x="88" y="498" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >cron и systemd-таймеры</text>
+<rect x="360" y="412" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="394" cy="450" r="16" fill="#f5b84b" fill-opacity=".18"/><circle cx="394" cy="450" r="6" fill="#f5b84b"/><text x="422" y="456" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Сценарии</text>
+<text x="384" y="498" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >автоматизация по шагам</text>
+<rect x="656" y="412" width="276" height="120" rx="16" fill="#1b1e28" stroke="#ffffff" stroke-opacity=".08"/><circle cx="690" cy="450" r="16" fill="#f5b84b" fill-opacity=".18"/><circle cx="690" cy="450" r="6" fill="#f5b84b"/><text x="718" y="456" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >Библиотека команд</text>
+<text x="680" y="498" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >ваши готовые команды</text>
+<rect x="952" y="412" width="276" height="120" rx="16" fill="url(#accv)" stroke="url(#acc)" stroke-width="2"/><circle cx="986" cy="450" r="16" fill="#a78bfa" fill-opacity=".18"/><circle cx="986" cy="450" r="6" fill="#a78bfa"/><text x="1014" y="456" font-size="20" fill="#ffffff" font-weight="700" text-anchor="start" >AI Studio</text>
+<text x="976" y="498" font-size="14.5" fill="#9aa3c7" font-weight="400" text-anchor="start" >модели, чат, диагностика</text>
+<rect x="1136" y="428" width="76" height="24" rx="12" fill="#a78bfa"/><text x="1174" y="445" font-size="12" fill="#14161b" font-weight="800" text-anchor="middle" >главное</text>
+<text x="64" y="596" font-size="15" fill="#9aa3c7" font-weight="400" text-anchor="start" >Плюс: менеджер серверов, редактор конфигураций, уведомления и 8 тем оформления — в том числе «Матрица» с эффектом падающего кода.</text>
+</svg>

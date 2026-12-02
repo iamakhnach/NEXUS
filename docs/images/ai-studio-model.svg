@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-label="Модель данных AI Studio" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Модель данных AI Studio</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14161b"/><stop offset="1" stop-color="#1f2230"/></linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e8cff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+<linearGradient id="accv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e8cff" stop-opacity=".28"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".12"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#6e8cff" stop-opacity=".35"/><stop offset="1" stop-color="#6e8cff" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity=".05"/></pattern>
+<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8b93b8"/></marker>
+</defs>
+<rect width="1280" height="560" rx="24" fill="url(#bg)"/>
+<rect width="1280" height="560" rx="24" fill="url(#dots)"/>
+<text x="64" y="70" font-size="34" fill="#ffffff" font-weight="800" text-anchor="start" >AI Studio: у каждой сущности своя роль</text>
+<text x="64" y="102" font-size="17" fill="#9aa3c7" font-weight="400" text-anchor="start" >Файл модели, конфигурация и runtime — отдельно. Из них собирается экземпляр.</text>
+<rect x="64" y="150" width="260" height="84" rx="14" fill="#6e8cff" fill-opacity=".14" stroke="#6e8cff" stroke-opacity=".7" stroke-width="1.2"/><text x="194.0" y="190.0" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle" >Файл модели</text>
+<text x="194.0" y="212.0" font-size="13" fill="#aab2d3" font-weight="400" text-anchor="middle" >GGUF: архитектура, квантование</text>
+<rect x="64" y="262" width="260" height="84" rx="14" fill="#f5b84b" fill-opacity=".14" stroke="#f5b84b" stroke-opacity=".7" stroke-width="1.2"/><text x="194.0" y="302.0" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle" >Конфигурация запуска</text>
+<text x="194.0" y="324.0" font-size="13" fill="#aab2d3" font-weight="400" text-anchor="middle" >шаблон: -ngl, -c, -b …</text>
+<rect x="64" y="374" width="260" height="84" rx="14" fill="#4fd18b" fill-opacity=".14" stroke="#4fd18b" stroke-opacity=".7" stroke-width="1.2"/><text x="194.0" y="414.0" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle" >Runtime</text>
+<text x="194.0" y="436.0" font-size="13" fill="#aab2d3" font-weight="400" text-anchor="middle" >llama.cpp на сервере</text>
+<rect x="480" y="238" width="280" height="110" rx="14" fill="#a78bfa" fill-opacity=".14" stroke="#a78bfa" stroke-opacity=".7" stroke-width="2"/><text x="620.0" y="291.0" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle" >Экземпляр</text>
+<text x="620.0" y="313.0" font-size="13" fill="#aab2d3" font-weight="400" text-anchor="middle" >процесс llama-server на порту</text>
+<path d="M324,192 L478,293" stroke="#8b93b8" stroke-width="2" fill="none"/><polygon points="478.0,293.0 467.1,291.6 472.3,283.6" fill="#8b93b8"/><path d="M324,304 L478,293" stroke="#8b93b8" stroke-width="2" fill="none"/><polygon points="478.0,293.0 468.5,298.5 467.8,288.9" fill="#8b93b8"/><path d="M324,416 L478,293" stroke="#8b93b8" stroke-width="2" fill="none"/><polygon points="478.0,293.0 473.2,302.9 467.3,295.4" fill="#8b93b8"/><rect x="900" y="150" width="316" height="84" rx="14" fill="#f472b6" fill-opacity=".14" stroke="#f472b6" stroke-opacity=".7" stroke-width="1.2"/><text x="1058.0" y="190.0" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle" >Endpoint</text>
+<text x="1058.0" y="212.0" font-size="13" fill="#aab2d3" font-weight="400" text-anchor="middle" >адрес API (в т.ч. внешний)</text>
+<rect x="900" y="374" width="316" height="84" rx="14" fill="#6e8cff" fill-opacity=".14" stroke="#6e8cff" stroke-opacity=".7" stroke-width="1.2"/><text x="1058.0" y="414.0" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle" >Чат</text>
+<text x="1058.0" y="436.0" font-size="13" fill="#aab2d3" font-weight="400" text-anchor="middle" >диалог живёт на вашем Mac</text>
+<path d="M760,270 L898,200" stroke="#8b93b8" stroke-width="2" fill="none"/><polygon points="898.0,200.0 891.3,208.7 887.0,200.2" fill="#8b93b8"/><path d="M1058,234 L1058,372" stroke="#8b93b8" stroke-width="2" fill="none"/><polygon points="1058.0,372.0 1053.2,362.1 1062.8,362.1" fill="#8b93b8"/><rect x="480" y="372" width="280" height="30" rx="15" fill="#a78bfa" fill-opacity=".16" stroke="#a78bfa" stroke-opacity=".5"/><text x="620.0" y="392" font-size="14" fill="#a78bfa" font-weight="600" text-anchor="middle" >1 модель → много экземпляров</text>
+<rect x="480" y="412" width="280" height="30" rx="15" fill="#a78bfa" fill-opacity=".16" stroke="#a78bfa" stroke-opacity=".5"/><text x="620.0" y="432" font-size="14" fill="#a78bfa" font-weight="600" text-anchor="middle" >1 сервер → много моделей</text>
+<text x="64" y="520" font-size="15" fill="#9aa3c7" font-weight="400" text-anchor="start" >Запуск и остановка подтверждаются по PID + времени старта + argv + uid: «убить всё подряд» (pkill -f) в приложении нет.</text>
+</svg>

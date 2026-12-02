@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="470" viewBox="0 0 1280 470" role="img" aria-label="Как NEXUS работает с вашим сервером" font-family="-apple-system, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Как NEXUS работает с вашим сервером</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14161b"/><stop offset="1" stop-color="#1f2230"/></linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e8cff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+<linearGradient id="accv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e8cff" stop-opacity=".28"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".12"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#6e8cff" stop-opacity=".35"/><stop offset="1" stop-color="#6e8cff" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity=".05"/></pattern>
+<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8b93b8"/></marker>
+</defs>
+<rect width="1280" height="470" rx="24" fill="url(#bg)"/>
+<rect width="1280" height="470" rx="24" fill="url(#dots)"/>
+<text x="64" y="70" font-size="34" fill="#ffffff" font-weight="800" text-anchor="start" >Ваш Mac → SSH → ваш сервер. Облако не нужно.</text>
+<rect x="64" y="130" width="300" height="260" rx="20" fill="#1b1e28" stroke="#6e8cff" stroke-opacity=".6" stroke-width="1.5"/><line x1="178.8" y1="230.4" x2="214" y2="179.2" stroke="url(#acc)" stroke-width="3.2" stroke-linecap="round"/><line x1="214" y1="179.2" x2="249.2" y2="230.4" stroke="url(#acc)" stroke-width="3.2" stroke-linecap="round"/><line x1="178.8" y1="230.4" x2="249.2" y2="230.4" stroke="url(#acc)" stroke-width="3.2" stroke-linecap="round"/><circle cx="178.8" cy="230.4" r="11.200000000000001" fill="#14161b" stroke="url(#acc)" stroke-width="3.2"/><circle cx="178.8" cy="230.4" r="4.666666666666667" fill="#6e8cff"/><circle cx="214" cy="179.2" r="11.200000000000001" fill="#14161b" stroke="url(#acc)" stroke-width="3.2"/><circle cx="214" cy="179.2" r="4.666666666666667" fill="#a78bfa"/><circle cx="249.2" cy="230.4" r="11.200000000000001" fill="#14161b" stroke="url(#acc)" stroke-width="3.2"/><circle cx="249.2" cy="230.4" r="4.666666666666667" fill="#4fd18b"/><text x="214" y="290" font-size="22" fill="#ffffff" font-weight="700" text-anchor="middle" >NEXUS на Mac</text>
+<text x="214" y="318" font-size="14" fill="#9aa3c7" font-weight="400" text-anchor="middle" >интерфейс · чат · история</text>
+<text x="214" y="344" font-size="14" fill="#4fd18b" font-weight="600" text-anchor="middle" >ключи и пароли — в Keychain</text>
+<rect x="760" y="130" width="456" height="260" rx="20" fill="#1b1e28" stroke="#a78bfa" stroke-opacity=".6" stroke-width="1.5"/><text x="988" y="166" font-size="20" fill="#ffffff" font-weight="700" text-anchor="middle" >Linux-сервер с GPU</text>
+<rect x="788" y="190" width="400" height="50" rx="12" fill="#6e8cff" fill-opacity=".14" stroke="#6e8cff" stroke-opacity=".6"/><text x="806" y="221" font-size="15.5" fill="#ffffff" font-weight="600" text-anchor="start" >llama-server · Qwen3 32B</text>
+<text x="1170" y="221" font-size="15.5" fill="#6e8cff" font-weight="700" text-anchor="end" font-family="Menlo, monospace">:8080</text>
+<rect x="788" y="252" width="400" height="50" rx="12" fill="#a78bfa" fill-opacity=".14" stroke="#a78bfa" stroke-opacity=".6"/><text x="806" y="283" font-size="15.5" fill="#ffffff" font-weight="600" text-anchor="start" >llama-server · Своя модель 7B</text>
+<text x="1170" y="283" font-size="15.5" fill="#a78bfa" font-weight="700" text-anchor="end" font-family="Menlo, monospace">:8081</text>
+<rect x="788" y="314" width="400" height="50" rx="12" fill="#f5b84b" fill-opacity=".14" stroke="#f5b84b" stroke-opacity=".6"/><text x="806" y="345" font-size="15.5" fill="#ffffff" font-weight="600" text-anchor="start" >llama-server · GPT-OSS 20B</text>
+<text x="1170" y="345" font-size="15.5" fill="#f5b84b" font-weight="700" text-anchor="end" font-family="Menlo, monospace">:8082</text>
+<path d="M364,200 L752,200" stroke="#4fd18b" stroke-width="3"/><polygon points="760.0,200.0 747.4,206.1 747.4,193.9" fill="#4fd18b"/><text x="562" y="186" font-size="14" fill="#4fd18b" font-weight="700" text-anchor="middle" >SSH · запуск, остановка, диагностика</text>
+<path d="M364,300 L752,300" stroke="#6e8cff" stroke-width="3" stroke-dasharray="8 6"/><polygon points="760.0,300.0 747.4,306.1 747.4,293.9" fill="#6e8cff"/><text x="562" y="286" font-size="14" fill="#6e8cff" font-weight="700" text-anchor="middle" >API чата: прямо или через SSH</text>
+<text x="562" y="332" font-size="13" fill="#9aa3c7" font-weight="400" text-anchor="middle" >при доступе через SSH ключ API читает сам сервер из файла</text>
+<rect x="64" y="416" width="340" height="30" rx="15" fill="#4fd18b" fill-opacity=".16" stroke="#4fd18b" stroke-opacity=".5"/><text x="234.0" y="436" font-size="14" fill="#4fd18b" font-weight="600" text-anchor="middle" >Процесс подтверждается по PID, argv и uid</text>
+<rect x="420" y="416" width="340" height="30" rx="15" fill="#f5b84b" fill-opacity=".16" stroke="#f5b84b" stroke-opacity=".5"/><text x="590.0" y="436" font-size="14" fill="#f5b84b" font-weight="600" text-anchor="middle" >SIGKILL только по вашему подтверждению</text>
+</svg>
