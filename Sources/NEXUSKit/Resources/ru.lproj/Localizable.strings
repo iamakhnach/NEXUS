@@ -1974,6 +1974,7 @@
 "ai.studio.settings.modelPaths" = "Пути поиска моделей этого сервера";
 "ai.studio.settings.launch" = "Параметры запуска по умолчанию";
 "ai.studio.settings.launch.hint" = "Подставляются в новые конфигурации запуска. Отмеченное будет передано runtime; остальное решает сам runtime.";
+"ai.studio.settings.launch.changed" = "Изменено: %d";
 "ai.studio.settings.schemaDefault" = "по умолчанию %1$@";
 "ai.studio.settings.instanceDefaults" = "Новые экземпляры";
 "ai.studio.settings.portStart" = "Первый порт для поиска";

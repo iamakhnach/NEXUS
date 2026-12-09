@@ -148,7 +148,7 @@ struct LaunchConfigEditorSheet: View {
                 HStack {
                     Toggle(isOn: Binding(get: { d.kind == .flag && d.defaultValue == "on" ? draft.values[d.flag] != "off" : draft.values[d.flag] != nil }, set: { on in
                         if d.kind == .flag && d.defaultValue == "on" { draft.values[d.flag] = on ? nil : "off" } else { draft.values[d.flag] = on ? (d.defaultValue ?? defaultFor(d)) : nil }
-                    })) { Text(verbatim: "\(d.flag) \(L10n.t(d.titleKey))") }.toggleStyle(.checkbox).frame(width: 230, alignment: .leading)
+                    })) { Text(verbatim: "\(d.flag) " + L10n.t(d.titleKey).replacingOccurrences(of: " (\(d.flag))", with: "")) }.toggleStyle(.checkbox).frame(width: 230, alignment: .leading)
                     if draft.values[d.flag] != nil && !(d.kind == .flag && d.defaultValue == "on") {
                         switch d.kind {
                         case .int: TextField("", text: Binding(get: { draft.values[d.flag] ?? "" }, set: { draft.values[d.flag] = $0 })).textFieldStyle(.roundedBorder).frame(width: 110)
@@ -431,6 +431,7 @@ struct AIStudioSettingsTab: View {
     @State private var dirsText = ""
     @EnvironmentObject private var themes: ThemeStore
     @State private var confirmClear = false
+    @State private var showLaunch = false
 
     private var p: Palette { themes.palette }
 
@@ -465,13 +466,22 @@ struct AIStudioSettingsTab: View {
         let rt = AIRuntimes.runtime(for: .llamaCpp)
         return CardView {
             VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.t("ai.studio.settings.launch")).font(.headline)
+                // Список флагов длинный и нужен редко: по умолчанию свёрнут, в строке видно, сколько задано.
+                Button { showLaunch.toggle() } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: showLaunch ? "chevron.down" : "chevron.right").font(.caption).foregroundColor(p.textSecondary).frame(width: 12)
+                        Text(L10n.t("ai.studio.settings.launch")).font(.headline)
+                        Spacer()
+                        if !settings.settings.defaultLaunchValues.isEmpty { Text(L10n.t("ai.studio.settings.launch.changed", settings.settings.defaultLaunchValues.count)).font(.caption).foregroundColor(p.textSecondary) }
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).textSelection(.disabled)
+                if showLaunch {
                 Text(L10n.t("ai.studio.settings.launch.hint")).font(.caption).foregroundColor(p.textSecondary)
                 ForEach(rt.parameters) { d in
                     HStack {
                         Toggle(isOn: Binding(get: { d.kind == .flag && d.defaultValue == "on" ? settings.settings.defaultLaunchValues[d.flag] != "off" : settings.settings.defaultLaunchValues[d.flag] != nil }, set: { on in
                             if d.kind == .flag && d.defaultValue == "on" { settings.settings.defaultLaunchValues[d.flag] = on ? nil : "off" } else if on { settings.settings.defaultLaunchValues[d.flag] = d.defaultValue ?? (d.flag == "-t" || d.flag == "-tb" ? "4" : (d.kind.firstChoice ?? "1")) } else { settings.settings.defaultLaunchValues[d.flag] = nil }
-                        })) { Text(verbatim: "\(d.flag) \(L10n.t(d.titleKey))") }.toggleStyle(.checkbox).frame(width: 230, alignment: .leading)
+                        })) { Text(verbatim: "\(d.flag) " + L10n.t(d.titleKey).replacingOccurrences(of: " (\(d.flag))", with: "")) }.toggleStyle(.checkbox).frame(width: 230, alignment: .leading)
                         if settings.settings.defaultLaunchValues[d.flag] != nil && !(d.kind == .flag && d.defaultValue == "on") {
                             switch d.kind {
                             case .int: TextField("", text: Binding(get: { settings.settings.defaultLaunchValues[d.flag] ?? "" }, set: { settings.settings.defaultLaunchValues[d.flag] = $0 })).textFieldStyle(.roundedBorder).frame(width: 110)
@@ -482,6 +492,7 @@ struct AIStudioSettingsTab: View {
                     }
                 }
                 Button(L10n.t("ai.profile.reset")) { settings.settings.defaultLaunchValues = [:] }
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
