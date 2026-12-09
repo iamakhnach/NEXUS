@@ -12,12 +12,11 @@ struct MetricBadge: View {
         let p = themes.palette
         let color: Color = confidence == .confirmed ? p.success : (confidence == .approximate ? p.warning : p.textSecondary)
         let icon = confidence == .confirmed ? "checkmark.seal" : (confidence == .approximate ? "plusminus.circle" : "questionmark.circle")
-        HStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 9))
-            Text(verbatim: confidence.title + (source.map { " · " + $0.title } ?? "")).font(.system(size: 9.5)).lineLimit(1)
-        }
-        .foregroundColor(color).padding(.horizontal, 6).padding(.vertical, 1.5).background(color.opacity(0.13)).clipShape(Capsule())
-        .help([note, updatedAt.map { L10n.t("ai.metric.updated", Fmt.dateTime($0)) }].compactMap { $0 }.joined(separator: "\n"))
+        // Только значок: подпись под каждым показателем загромождала экран. Всё остальное — в подсказке.
+        let title = confidence.title + (source.map { " · " + $0.title } ?? "")
+        Image(systemName: icon).font(.system(size: 10)).foregroundColor(color.opacity(0.85))
+            .help([title, note, updatedAt.map { L10n.t("ai.metric.updated", Fmt.dateTime($0)) }].compactMap { $0 }.joined(separator: "\n"))
+            .accessibilityLabel(title)
     }
 }
 

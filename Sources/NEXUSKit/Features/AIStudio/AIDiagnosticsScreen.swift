@@ -49,7 +49,7 @@ struct AIDiagnosticsScreen: View {
     @ViewBuilder private var periodControls: some View {
         if pane == .resources {
             HStack(spacing: 10) {
-                Picker("", selection: $minutes) { Text(L10n.t("ai.period.5")).tag(5); Text(L10n.t("ai.period.15")).tag(15); Text(L10n.t("ai.period.60")).tag(60) }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                Picker("", selection: $minutes) { Text(L10n.t("ai.period.5")).tag(5); Text(L10n.t("ai.period.15")).tag(15); Text(L10n.t("ai.period.60")).tag(60) }.pickerStyle(.menu).labelsHidden().fixedSize()
                 if let d = monitor.lastUpdate { Text(Fmt.time(d)).font(.caption).foregroundColor(p.textSecondary) }
                 Button { Task { await monitor.refreshOnce() } } label: { Image(systemName: "arrow.clockwise") }.help(L10n.t("ai.refresh"))
             }
@@ -58,10 +58,10 @@ struct AIDiagnosticsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Выбор раздела и период — в двух строках: сегментный переключатель имеет собственную ширину и не сжимается.
-            VStack(alignment: .leading, spacing: 8) {
-                HStack { panePicker; Spacer(minLength: 0) }
-                if pane == .resources { HStack { periodControls; Spacer(minLength: 0) } }
+            // Раздел и период в одной строке; в узком окне период переносится ниже.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { panePicker; Spacer(minLength: 0); periodControls }
+                VStack(alignment: .leading, spacing: 8) { panePicker; periodControls }
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8)
             AIAlertsPanel(center: alerts)
@@ -458,6 +458,8 @@ struct AIAlertsPanel: View {
 
     var body: some View {
         let worst = center.highestSeverity
+        // Пока предупреждать не о чем и не было, строка не занимает место.
+        if !center.active.isEmpty || !center.recent.isEmpty {
         VStack(alignment: .leading, spacing: 0) {
             Button { withAnimation(.easeInOut(duration: 0.15)) { open.toggle() } } label: {
                 HStack(spacing: 8) {
@@ -494,5 +496,6 @@ struct AIAlertsPanel: View {
             }
         }
         .background((worst.map(color) ?? p.textSecondary).opacity(0.08))
+        }
     }
 }
