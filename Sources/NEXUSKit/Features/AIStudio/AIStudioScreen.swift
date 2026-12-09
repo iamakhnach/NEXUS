@@ -52,7 +52,7 @@ struct AIStudioScreen: View {
                 }.pickerStyle(.segmented).labelsHidden().frame(minWidth: 420, maxWidth: 620)
                 Spacer()
                 Button { openWindow(id: "ai-chat") } label: { Image(systemName: "macwindow.badge.plus") }
-                    .buttonStyle(.borderless).help(L10n.t("ai.studio.chatWindow") + "\n" + L10n.t("ai.studio.chatWindow.help"))
+                    .buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.studio.chatWindow") + "\n" + L10n.t("ai.studio.chatWindow.help"))
                     .accessibilityLabel(L10n.t("ai.studio.chatWindow"))
             }
             .padding(.horizontal, 14).padding(.vertical, 8)

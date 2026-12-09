@@ -19,10 +19,10 @@ struct StatusBarView: View {
                 Button { showDetails.toggle() } label: {
                     ConnectionSummary(connection: conn, prefix: L10n.t("status.ssh"))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).textSelection(.disabled)
                 .help(L10n.t("status.details"))
                 .popover(isPresented: $showDetails) {
-                    ConnectionDetailsView(connection: conn).environmentObject(themes)
+                    ConnectionDetailsView(connection: conn).environmentObject(themes).textSelection(.enabled)
                 }
             } else {
                 HStack(spacing: 5) {
@@ -48,6 +48,7 @@ struct StatusBarView: View {
         .foregroundColor(p.textSecondary)
         .padding(.horizontal, 12)
         .frame(height: 26)
+        .textSelection(.enabled)
         .background(p.background)
     }
 

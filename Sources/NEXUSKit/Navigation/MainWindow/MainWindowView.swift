@@ -42,7 +42,7 @@ public struct MainWindowView: View {
         .background(WindowConfigurator())
         .frame(minWidth: 880, minHeight: 560)
         .sheet(item: Binding(get: { manager.challengeConnection }, set: { _ in })) { conn in
-            HostKeySheet(connection: conn).environmentObject(themes)
+            HostKeySheet(connection: conn).environmentObject(themes).textSelection(.enabled)
         }
     }
 }
@@ -74,6 +74,8 @@ struct ContentRouter: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(themes.palette.background)
+        // Любой текст разделов можно выделить и скопировать; кнопки и выбираемые строки это отключают.
+        .textSelection(.enabled)
     }
 }
 

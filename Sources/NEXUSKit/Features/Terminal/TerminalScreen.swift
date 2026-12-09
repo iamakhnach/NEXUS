@@ -103,12 +103,13 @@ struct TerminalScreen: View {
                 if tab.persistent { Image(systemName: "pin.fill").font(.caption2).foregroundColor(p.textSecondary).help(L10n.t("terminal.tmux.badge")) }
             }
             Button { workspace.closeTab(tab.id) } label: { Image(systemName: "xmark").font(.caption2) }
-                .buttonStyle(.plain).foregroundColor(p.textSecondary).help(L10n.t("terminal.tab.close"))
+                .buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary).help(L10n.t("terminal.tab.close"))
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(selected ? p.selection : p.card.opacity(0.5))
         .clipShape(RoundedRectangle(cornerRadius: 7))
         .overlay(RoundedRectangle(cornerRadius: 7).stroke(selected ? p.accent.opacity(0.6) : Color.clear, lineWidth: 1))
+        .textSelection(.disabled)
         .contentShape(Rectangle())
         .onTapGesture { workspace.selectTab(tab.id) }
         .onTapGesture(count: 2) { renameText = tab.title; renaming = tab.id }
@@ -180,7 +181,7 @@ struct TerminalScreen: View {
 
     private func bar(_ image: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: image).frame(width: 24, height: 22) }
-            .buttonStyle(.plain).foregroundColor(p.textSecondary).help(help)
+            .buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary).help(help)
     }
 
     private func newPersistent() {
@@ -382,9 +383,9 @@ private struct PaneContent: View {
                 .textFieldStyle(.plain).frame(width: 190)
                 .onChange(of: pane.findText) { _ in pane.find(next: true) }
             if let m = pane.matches { Text(verbatim: "\(m.index)/\(m.total)").font(.caption.monospacedDigit()).foregroundColor(p.textSecondary) }
-            Button { pane.find(next: false) } label: { Image(systemName: "chevron.up") }.buttonStyle(.plain)
-            Button { pane.find(next: true) } label: { Image(systemName: "chevron.down") }.buttonStyle(.plain)
-            Button { pane.findVisible = false; pane.clearFind() } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+            Button { pane.find(next: false) } label: { Image(systemName: "chevron.up") }.buttonStyle(.plain).textSelection(.disabled)
+            Button { pane.find(next: true) } label: { Image(systemName: "chevron.down") }.buttonStyle(.plain).textSelection(.disabled)
+            Button { pane.findVisible = false; pane.clearFind() } label: { Image(systemName: "xmark") }.buttonStyle(.plain).textSelection(.disabled)
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(p.card)

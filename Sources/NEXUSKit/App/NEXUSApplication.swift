@@ -210,5 +210,6 @@ struct AIChatWindowView: View {
             .background(themes.palette.background)
             .foregroundColor(themes.palette.text)
             .preferredColorScheme(themes.current.isDark ? .dark : .light)
+            .textSelection(.enabled)
     }
 }

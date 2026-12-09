@@ -440,7 +440,7 @@ private struct EventsCard: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).textSelection(.disabled)
                     .help(L10n.t("metrics.events.zoomHint"))
                 }
                 if list.count > 40 {

@@ -69,8 +69,8 @@ struct AutomationScreen: View {
                                     Text(verbatim: "\(r.serverName) · \(L10n.t("auto.step.of", r.logs.count))").font(.caption).foregroundColor(p.textSecondary)
                                 }
                                 Spacer()
-                                Button { logRun = r } label: { Image(systemName: "text.alignleft") }.buttonStyle(.borderless)
-                                Button { library.cancel(r.id) } label: { Image(systemName: "stop.circle") }.buttonStyle(.borderless).help(L10n.t("auto.cancel"))
+                                Button { logRun = r } label: { Image(systemName: "text.alignleft") }.buttonStyle(.borderless).textSelection(.disabled)
+                                Button { library.cancel(r.id) } label: { Image(systemName: "stop.circle") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("auto.cancel"))
                             }
                         }
                     }
@@ -89,7 +89,7 @@ struct AutomationScreen: View {
                         }.tag(s.id)
                     }
                 }
-            }.listStyle(.inset).scrollContentBackground(.hidden).background(p.background)
+            }.textSelection(.disabled).listStyle(.inset).scrollContentBackground(.hidden).background(p.background)
         }
     }
 
@@ -122,7 +122,7 @@ struct AutomationScreen: View {
                             if let e = r.end { Text(verbatim: Fmt.duration(e.timeIntervalSince(r.start))).font(.caption).foregroundColor(p.textSecondary) }
                             Text(L10n.t("auto.status.\(r.status.rawValue)")).font(.caption).foregroundColor(color(r.status))
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).textSelection(.disabled)
                 }
             }.padding(18)
         }
@@ -345,8 +345,8 @@ struct ScenarioEditorSheet: View {
                         ForEach(Array(draft.steps.enumerated()), id: \.element.id) { i, s in
                             HStack(spacing: 6) {
                                 VStack(spacing: 0) {
-                                    Button { move(i, -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(.borderless).disabled(i == 0)
-                                    Button { move(i, 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(.borderless).disabled(i == draft.steps.count - 1)
+                                    Button { move(i, -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(.borderless).textSelection(.disabled).disabled(i == 0)
+                                    Button { move(i, 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(.borderless).textSelection(.disabled).disabled(i == draft.steps.count - 1)
                                 }
                                 Button { stepIndex = i } label: {
                                     HStack {
@@ -359,8 +359,8 @@ struct ScenarioEditorSheet: View {
                                         if let e = s.validationError { Image(systemName: "exclamationmark.triangle.fill").foregroundColor(p.warning).help(e) }
                                     }
                                     .padding(8).background(stepIndex == i ? p.selection : p.card).clipShape(RoundedRectangle(cornerRadius: 6))
-                                }.buttonStyle(.plain)
-                                Button { draft.steps.remove(at: i); stepIndex = nil } label: { Image(systemName: "trash") }.buttonStyle(.borderless)
+                                }.buttonStyle(.plain).textSelection(.disabled)
+                                Button { draft.steps.remove(at: i); stepIndex = nil } label: { Image(systemName: "trash") }.buttonStyle(.borderless).textSelection(.disabled)
                             }
                         }
                     }

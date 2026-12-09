@@ -38,15 +38,15 @@ struct ChatMessageRow: View {
     @ViewBuilder private var variantNav: some View {
         if variant.count > 1 {
             HStack(spacing: 2) {
-                Button { chat.stepVariant(of: message, by: -1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless).disabled(variant.index <= 1 || busy)
+                Button { chat.stepVariant(of: message, by: -1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless).textSelection(.disabled).disabled(variant.index <= 1 || busy)
                 Text(verbatim: "\(variant.index)/\(variant.count)").font(.caption.monospacedDigit()).foregroundColor(p.textSecondary)
-                Button { chat.stepVariant(of: message, by: 1) } label: { Image(systemName: "chevron.right") }.buttonStyle(.borderless).disabled(variant.index >= variant.count || busy)
+                Button { chat.stepVariant(of: message, by: 1) } label: { Image(systemName: "chevron.right") }.buttonStyle(.borderless).textSelection(.disabled).disabled(variant.index >= variant.count || busy)
             }.help(L10n.t("ai.chat.variants.help"))
         }
     }
 
     private func iconButton(_ system: String, _ help: String, disabled: Bool = false, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: system) }.buttonStyle(.borderless).help(help).disabled(disabled)
+        Button(action: action) { Image(systemName: system) }.buttonStyle(.borderless).textSelection(.disabled).help(help).disabled(disabled)
     }
 
     private var flags: some View {
@@ -118,7 +118,7 @@ struct ChatMessageRow: View {
             .padding(6).frame(maxWidth: .infinity, alignment: .leading)
             .background(p.card.opacity(0.7)).clipShape(RoundedRectangle(cornerRadius: 7))
             .overlay(alignment: .leading) { Rectangle().fill(p.accent).frame(width: 3).clipShape(RoundedRectangle(cornerRadius: 2)) }
-        }.buttonStyle(.plain).help(L10n.t("ai.chat.quote.jump"))
+        }.buttonStyle(.plain).textSelection(.disabled).help(L10n.t("ai.chat.quote.jump"))
     }
 
     @ViewBuilder private var attachmentChips: some View {
@@ -171,7 +171,7 @@ struct ChatMessageRow: View {
                 HStack(spacing: 10) {
                     Button { showReasoning = !visible } label: {
                         Label(visible ? L10n.t("ai.chat.reasoning.hide") : L10n.t("ai.chat.reasoning.show"), systemImage: visible ? "chevron.down" : "chevron.right").font(.caption)
-                    }.buttonStyle(.plain).foregroundColor(p.textSecondary)
+                    }.buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary)
                     // Копируется рассуждение целиком, даже когда блок свёрнут.
                     CopyButton(text: message.reasoning).font(.caption).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.reasoning.copy"))
                 }
@@ -196,7 +196,7 @@ struct ChatMessageRow: View {
                     if !message.content.isEmpty { CopyButton(text: message.content) }
                     iconButton("quote.opening", L10n.t("ai.chat.quote.whole"), disabled: message.content.isEmpty) { chat.addQuote(message.content, from: message.id) }
                     if !message.content.isEmpty && (message.status != .complete || finishedByLength) {
-                        Button { chat.continueGeneration(message.id) } label: { Label(L10n.t("ai.chat.continue"), systemImage: "forward.end").font(.caption) }.buttonStyle(.borderless).disabled(busy).help(L10n.t("ai.chat.continue.help"))
+                        Button { chat.continueGeneration(message.id) } label: { Label(L10n.t("ai.chat.continue"), systemImage: "forward.end").font(.caption) }.buttonStyle(.borderless).textSelection(.disabled).disabled(busy).help(L10n.t("ai.chat.continue.help"))
                     }
                     Menu {
                         Button(L10n.t("ai.chat.regenerate.same")) { chat.regenerate(message.id) }.disabled(busy)

@@ -77,7 +77,7 @@ struct ServicesScreen: View {
             .padding(.horizontal, 8).padding(.vertical, 4).background(p.card).clipShape(RoundedRectangle(cornerRadius: 6))
             Spacer()
             if store.loading { ProgressView().controlSize(.small) }
-            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).help(L10n.t("services.refresh"))
+            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("services.refresh"))
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(p.backgroundSecondary)
     }
@@ -111,7 +111,7 @@ struct ServicesScreen: View {
                         .id(u.name)
                     }
                 }
-                .listStyle(.plain)
+                .textSelection(.disabled).listStyle(.plain)
                 .onChange(of: store.selection) { s in if let s { withAnimation { proxy.scrollTo(s, anchor: .center) } } }
             }
         }
@@ -137,7 +137,7 @@ struct ServicesScreen: View {
                 Text(verbatim: u.name).font(.title3.weight(.semibold)).lineLimit(2)
                 Spacer()
                 if store.busyUnit == u.name { ProgressView().controlSize(.small) }
-                Button { store.select(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                Button { store.select(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled)
             }
             Text(verbatim: u.description).font(.callout).foregroundColor(p.textSecondary)
             actionBar(u)
@@ -153,7 +153,7 @@ struct ServicesScreen: View {
                 case 1:
                     VStack(alignment: .leading, spacing: 6) {
                         if let f = store.details?.value("FragmentPath") {
-                            Button { editorPath = EditorTarget(path: f) } label: { Label(L10n.t("services.openEditor"), systemImage: "square.and.pencil") }.buttonStyle(.borderless)
+                            Button { editorPath = EditorTarget(path: f) } label: { Label(L10n.t("services.openEditor"), systemImage: "square.and.pencil") }.buttonStyle(.borderless).textSelection(.disabled)
                         }
                         monoBox(store.details?.config ?? L10n.t("services.loading.details"))
                     }
@@ -210,8 +210,8 @@ struct ServicesScreen: View {
     private var journalTab: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Button { store.loadJournal() } label: { Label(L10n.t("services.journal.refresh"), systemImage: "arrow.clockwise") }.buttonStyle(.borderless)
-                Button(L10n.t("services.journal.asAdmin")) { store.loadJournalPrivileged() }.buttonStyle(.borderless)
+                Button { store.loadJournal() } label: { Label(L10n.t("services.journal.refresh"), systemImage: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled)
+                Button(L10n.t("services.journal.asAdmin")) { store.loadJournalPrivileged() }.buttonStyle(.borderless).textSelection(.disabled)
                 if store.journalLoading { ProgressView().controlSize(.small) }
             }
             monoBox(store.journal ?? L10n.t("services.loading.details"))

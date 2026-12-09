@@ -131,7 +131,7 @@ struct BranchesView: View {
                                 HStack { Text(L10n.t("ai.chat.export.branch", i + 1)).font(.caption.weight(.semibold)); Text(L10n.t("ai.chat.branches.size", path.count)).font(.caption).foregroundColor(p.textSecondary); Spacer(); if leaf.id == active { Image(systemName: "checkmark.circle.fill").foregroundColor(p.success) } }
                                 Text(verbatim: String(leaf.content.replacingOccurrences(of: "\n", with: " ").prefix(120))).font(.system(size: 11)).foregroundColor(p.textSecondary).lineLimit(2).multilineTextAlignment(.leading)
                             }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(p.card.opacity(leaf.id == active ? 1 : 0.6)).clipShape(RoundedRectangle(cornerRadius: 7))
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).textSelection(.disabled)
                     }
                 }
             }.frame(maxHeight: 280)

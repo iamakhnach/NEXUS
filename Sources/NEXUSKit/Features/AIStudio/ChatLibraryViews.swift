@@ -91,7 +91,7 @@ private struct ListEditor<Item: Identifiable, Row: View, Editor: View>: View whe
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 6) {
                 toolbar
-                List(selection: $selection) { ForEach(items) { row($0).tag($0.id) } }.listStyle(.sidebar)
+                List(selection: $selection) { ForEach(items) { row($0).tag($0.id) } }.textSelection(.disabled).listStyle(.sidebar)
             }.frame(width: 260)
             Group {
                 if let s = selection, let item = items.first(where: { $0.id == s }) { ScrollView { editor(item).padding(.trailing, 6) } }
@@ -209,9 +209,9 @@ struct ProfilesPane: View {
                 HStack {
                     Text(verbatim: chat.documents.first { $0.id == id }?.title ?? L10n.t("ai.chat.doc.missing"))
                     Spacer()
-                    Button { var n = pr; n.documentIDs = AIChatStore.moved(pr.documentIDs, from: i, to: i - 1); save(n) } label: { Image(systemName: "arrow.up") }.buttonStyle(.borderless).disabled(i == 0)
-                    Button { var n = pr; n.documentIDs = AIChatStore.moved(pr.documentIDs, from: i, to: i + 1); save(n) } label: { Image(systemName: "arrow.down") }.buttonStyle(.borderless).disabled(i == pr.documentIDs.count - 1)
-                    Button { var n = pr; n.documentIDs.remove(at: i); save(n) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                    Button { var n = pr; n.documentIDs = AIChatStore.moved(pr.documentIDs, from: i, to: i - 1); save(n) } label: { Image(systemName: "arrow.up") }.buttonStyle(.borderless).textSelection(.disabled).disabled(i == 0)
+                    Button { var n = pr; n.documentIDs = AIChatStore.moved(pr.documentIDs, from: i, to: i + 1); save(n) } label: { Image(systemName: "arrow.down") }.buttonStyle(.borderless).textSelection(.disabled).disabled(i == pr.documentIDs.count - 1)
+                    Button { var n = pr; n.documentIDs.remove(at: i); save(n) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled)
                 }
             }
             Menu(L10n.t("ai.chat.settings.docs.add")) { ForEach(available) { d in Button(d.title) { var n = pr; n.documentIDs.append(d.id); save(n) } } }.fixedSize().disabled(available.isEmpty)

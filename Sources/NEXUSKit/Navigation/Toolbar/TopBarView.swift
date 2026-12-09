@@ -40,19 +40,19 @@ struct TopBarView: View {
                 .background(p.card)
                     .clipShape(RoundedRectangle(cornerRadius: 7))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).textSelection(.disabled)
 
             Spacer(minLength: 8)
 
             iconButton("arrow.triangle.2.circlepath", help: L10n.t("topbar.operations"),
                        badge: ops.operations.count, p: p) { showOperations.toggle() }
-                .popover(isPresented: $showOperations) { operationsPopover(p) }
+                .popover(isPresented: $showOperations) { operationsPopover(p).textSelection(.enabled) }
 
             iconButton("bell", help: L10n.t("topbar.notifications"), badge: notifications.unreadCount, p: p) {
                 showNotifications.toggle()
             }
             .popover(isPresented: $showNotifications) {
-                NotificationsPopover(store: notifications, palette: p)
+                NotificationsPopover(store: notifications, palette: p).textSelection(.enabled)
             }
         }
         .padding(.horizontal, 12)
@@ -74,7 +74,7 @@ struct TopBarView: View {
             .background(p.card)
             .clipShape(RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).textSelection(.disabled)
         .popover(isPresented: $showServers) { serverList(p) }
     }
 
@@ -109,7 +109,7 @@ struct TopBarView: View {
                             .padding(.vertical, 4).padding(.horizontal, 10)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).textSelection(.disabled)
                         // Быстрое подключение прямо из списка: выбирает сервер и сразу начинает соединение.
                         ServerQuickConnectButton(serverID: s.id) {
                             app.selectedServerID = s.id
@@ -127,7 +127,7 @@ struct TopBarView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).textSelection(.disabled)
         }
         .padding(8)
         .frame(minWidth: 280)
@@ -179,7 +179,7 @@ struct TopBarView: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).textSelection(.disabled)
         .help(help)
     }
 }

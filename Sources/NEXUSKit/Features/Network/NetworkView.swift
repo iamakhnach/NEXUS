@@ -41,8 +41,8 @@ struct NetworkScreen: View {
                 ForEach(NetworkStore.intervals, id: \.self) { Text(verbatim: "\(Int($0)) \(L10n.t("unit.sec"))").tag($0) }
             }.frame(width: 150)
             Toggle(isOn: $store.paused) { Image(systemName: store.paused ? "play.fill" : "pause.fill") }
-                .toggleStyle(.button).buttonStyle(.borderless)
-            Button { Task { await store.refreshOnce() } } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless)
+                .toggleStyle(.button).buttonStyle(.borderless).textSelection(.disabled)
+            Button { Task { await store.refreshOnce() } } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled)
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(p.backgroundSecondary)
     }

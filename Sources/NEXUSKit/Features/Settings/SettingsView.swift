@@ -161,7 +161,7 @@ private struct ThemeTile: View {
                 .stroke(selected ? cur.accent : cur.border, lineWidth: selected ? 2 : 1))
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).textSelection(.disabled)
     }
 }
 

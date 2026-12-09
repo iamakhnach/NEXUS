@@ -28,7 +28,7 @@ struct AIInstancesTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Picker("", selection: $pane) { ForEach(InstancesPane.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520)
-            if let n = controller.notice { HStack { Text(verbatim: n).font(.callout); Spacer(); Button { controller.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain) }
+            if let n = controller.notice { HStack { Text(verbatim: n).font(.callout); Spacer(); Button { controller.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).textSelection(.disabled) }
                 .padding(8).background(p.warning.opacity(0.18)).clipShape(RoundedRectangle(cornerRadius: 8)) }
             if let c = controller.connectionIssue, connection.state == .connected { Label(c, systemImage: "wifi.exclamationmark").font(.caption).foregroundColor(p.warning) }
             switch pane {

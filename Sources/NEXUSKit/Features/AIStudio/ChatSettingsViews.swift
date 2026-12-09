@@ -40,7 +40,7 @@ struct ChatSettingsSheet: View {
     private func group<C: View>(_ title: String, hint: String? = nil, reset: (() -> Void)? = nil, @ViewBuilder _ content: () -> C) -> some View {
         CardView {
             VStack(alignment: .leading, spacing: 8) {
-                HStack { Text(title).font(.callout.weight(.semibold)); Spacer(); if let reset { Button(L10n.t("ai.chat.settings.reset")) { reset() }.buttonStyle(.borderless).font(.caption) } }
+                HStack { Text(title).font(.callout.weight(.semibold)); Spacer(); if let reset { Button(L10n.t("ai.chat.settings.reset")) { reset() }.buttonStyle(.borderless).textSelection(.disabled).font(.caption) } }
                 if let hint { Text(hint).font(.caption).foregroundColor(p.textSecondary).fixedSize(horizontal: false, vertical: true) }
                 content()
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -97,9 +97,9 @@ struct ChatSettingsSheet: View {
             Text(verbatim: title).font(.callout).foregroundColor(on ? p.text : p.textSecondary)
             Text(tag).font(.system(size: 10)).padding(.horizontal, 5).padding(.vertical, 1).background(p.border.opacity(0.4)).clipShape(Capsule()).foregroundColor(p.textSecondary)
             Spacer()
-            if let up { Button(action: up) { Image(systemName: "arrow.up") }.buttonStyle(.borderless).help(L10n.t("ai.chat.doc.up")) }
-            if let down { Button(action: down) { Image(systemName: "arrow.down") }.buttonStyle(.borderless).help(L10n.t("ai.chat.doc.down")) }
-            if let remove { Button(action: remove) { Image(systemName: "xmark") }.buttonStyle(.borderless).help(L10n.t("ai.chat.doc.detach")) }
+            if let up { Button(action: up) { Image(systemName: "arrow.up") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.up")) }
+            if let down { Button(action: down) { Image(systemName: "arrow.down") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.down")) }
+            if let remove { Button(action: remove) { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.detach")) }
         }
     }
 
@@ -263,7 +263,7 @@ struct ChatSettingsSheet: View {
                         Toggle(L10n.t("ai.chat.summary.enabled"), isOn: Binding(get: { s.enabled }, set: { var n = s; n.enabled = $0; chat.saveSummary(n) })).toggleStyle(.checkbox)
                         Text(L10n.t("ai.chat.summary.covers", coveredCount(s))).font(.caption).foregroundColor(p.textSecondary)
                         Spacer()
-                        Button(role: .destructive) { chat.deleteSummary(s.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless)
+                        Button(role: .destructive) { chat.deleteSummary(s.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).textSelection(.disabled)
                     }
                     TextEditor(text: Binding(get: { s.text }, set: { var n = s; n.text = $0; chat.saveSummary(n) })).font(.system(size: 12)).frame(height: 90)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(p.border))

@@ -265,7 +265,7 @@ struct AIControlTab: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).textSelection(.disabled)
         .help(L10n.t("ai.tile.help"))
         .popover(isPresented: Binding(get: { detail == id }, set: { if !$0 { detail = nil } })) {
             AIDetailPopover(store: store, id: id).environmentObject(themes)
@@ -295,7 +295,7 @@ struct AIControlTab: View {
                 HStack {
                     Text(L10n.t("ai.startLog.title")).font(.headline)
                     Spacer()
-                    Button(L10n.t("ai.tab.logs")) { tab = .logs }.buttonStyle(.borderless)
+                    Button(L10n.t("ai.tab.logs")) { tab = .logs }.buttonStyle(.borderless).textSelection(.disabled)
                 }
                 Text(verbatim: store.startLog.joined(separator: "\n")).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(8).background(p.background).clipShape(RoundedRectangle(cornerRadius: 6))
@@ -314,7 +314,7 @@ struct CopyButton: View {
             done = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { done = false }
         } label: { Image(systemName: done ? "checkmark" : "doc.on.doc") }
-            .buttonStyle(.borderless).help(L10n.t("ai.copy"))
+            .buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.copy"))
     }
 }
 

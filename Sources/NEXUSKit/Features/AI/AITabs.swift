@@ -29,7 +29,7 @@ struct AIProcessesTab: View {
                         headerRow
                         Divider()
                         ForEach(store.processes) { row in
-                            Button { selected = row.pid; Task { await store.loadThreads(pid: row.pid) } } label: { line(row) }.buttonStyle(.plain)
+                            Button { selected = row.pid; Task { await store.loadThreads(pid: row.pid) } } label: { line(row) }.buttonStyle(.plain).textSelection(.disabled)
                                 .background(selected == row.pid ? p.accent.opacity(0.15) : Color.clear)
                             Divider().opacity(0.4)
                         }
@@ -327,7 +327,7 @@ struct AIBenchTab: View {
         let sel = selection.contains(b.id)
         return VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Button { if sel { selection.remove(b.id) } else { selection.insert(b.id) } } label: { Image(systemName: sel ? "checkmark.square.fill" : "square") }.buttonStyle(.plain)
+                Button { if sel { selection.remove(b.id) } else { selection.insert(b.id) } } label: { Image(systemName: sel ? "checkmark.square.fill" : "square") }.buttonStyle(.plain).textSelection(.disabled)
                 Text(verbatim: Fmt.dateTime(b.date)).font(.callout.weight(.medium))
                 if !b.note.isEmpty { Text(verbatim: b.note).font(.caption).foregroundColor(p.textSecondary) }
                 Spacer()

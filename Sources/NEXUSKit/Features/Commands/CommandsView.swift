@@ -72,7 +72,7 @@ struct CommandsScreen: View {
                 }
             }
         }
-        .listStyle(.sidebar)
+        .textSelection(.disabled).listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(p.backgroundSecondary)
     }
@@ -118,8 +118,8 @@ struct CommandsScreen: View {
                     Spacer()
                     if library.running.contains(where: { id in library.runs.first { $0.id == id }?.commandID == c.id }) { ProgressView().controlSize(.small) }
                     Button { library.toggleFavorite(c.id) } label: { Image(systemName: c.favorite ? "star.fill" : "star").foregroundColor(c.favorite ? p.warning : p.textSecondary) }
-                        .buttonStyle(.plain).help(L10n.t("cmd.favorite"))
-                    Button { startRun(c) } label: { Image(systemName: "play.fill") }.buttonStyle(.borderless)
+                        .buttonStyle(.plain).textSelection(.disabled).help(L10n.t("cmd.favorite"))
+                    Button { startRun(c) } label: { Image(systemName: "play.fill") }.buttonStyle(.borderless).textSelection(.disabled)
                         .disabled(app.selectedServerID == nil).help(L10n.t("cmd.run"))
                 }
                 .tag(c.id)
@@ -133,7 +133,7 @@ struct CommandsScreen: View {
                 }
             }
         }
-        .listStyle(.inset).scrollContentBackground(.hidden).background(p.background)
+        .textSelection(.disabled).listStyle(.inset).scrollContentBackground(.hidden).background(p.background)
         .overlay { if visible.isEmpty { Text(L10n.t("cmd.empty")).foregroundColor(p.textSecondary) } }
     }
 
@@ -147,7 +147,7 @@ struct CommandsScreen: View {
                 HStack {
                     Text(verbatim: c.name).font(.title3.weight(.semibold)).lineLimit(2)
                     Spacer()
-                    Button { selection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                    Button { selection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled)
                 }
                 if !c.description.isEmpty { Text(verbatim: c.description).foregroundColor(p.textSecondary) }
                 Text(verbatim: c.text).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
@@ -167,7 +167,7 @@ struct CommandsScreen: View {
                 HStack {
                     Text(L10n.t("cmd.history")).font(.headline)
                     Spacer()
-                    if !library.runs(for: c.id).isEmpty { Button(L10n.t("cmd.history.clear")) { library.clearRuns(for: c.id) }.buttonStyle(.borderless).font(.caption) }
+                    if !library.runs(for: c.id).isEmpty { Button(L10n.t("cmd.history.clear")) { library.clearRuns(for: c.id) }.buttonStyle(.borderless).textSelection(.disabled).font(.caption) }
                 }
                 let runs = library.runs(for: c.id)
                 if runs.isEmpty { Text(L10n.t("cmd.history.none")).font(.callout).foregroundColor(p.textSecondary) }
@@ -218,10 +218,10 @@ struct RunRow: View {
                     Spacer()
                     if let e = run.end { Text(verbatim: Fmt.duration(e.timeIntervalSince(run.start))).font(.caption).foregroundColor(p.textSecondary) }
                     if let c = run.exitCode { Text(L10n.t("sched.exit", c)).font(.caption).foregroundColor(run.ok ? p.textSecondary : p.error) }
-                    if run.end == nil { Button { library.cancel(run.id) } label: { Image(systemName: "xmark.circle") }.buttonStyle(.borderless) }
+                    if run.end == nil { Button { library.cancel(run.id) } label: { Image(systemName: "xmark.circle") }.buttonStyle(.borderless).textSelection(.disabled) }
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
                 }
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).textSelection(.disabled)
             if expanded {
                 if let e = run.error { Text(verbatim: e).font(.caption).foregroundColor(p.error) }
                 ScrollView([.vertical, .horizontal]) {
@@ -328,14 +328,14 @@ struct CommandEditorSheet: View {
             HStack {
                 Text(L10n.t("cmd.editor.params")).font(.caption).foregroundColor(p.textSecondary)
                 Spacer()
-                Button { draft.params.append(CommandParam(name: "param\(draft.params.count + 1)")) } label: { Image(systemName: "plus.circle") }.buttonStyle(.borderless)
+                Button { draft.params.append(CommandParam(name: "param\(draft.params.count + 1)")) } label: { Image(systemName: "plus.circle") }.buttonStyle(.borderless).textSelection(.disabled)
             }
             ForEach($draft.params) { $prm in
                 HStack(spacing: 6) {
                     TextField(L10n.t("cmd.editor.param.name"), text: $prm.name).frame(width: 110)
                     TextField(L10n.t("cmd.editor.param.label"), text: $prm.label)
                     TextField(L10n.t("cmd.editor.param.default"), text: $prm.defaultValue)
-                    Button { draft.params.removeAll { $0.name == prm.name } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                    Button { draft.params.removeAll { $0.name == prm.name } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).textSelection(.disabled)
                 }.textFieldStyle(.roundedBorder)
             }
             Picker(L10n.t("cmd.editor.target"), selection: $draft.target) { ForEach(RunTarget.allCases) { Text($0.title).tag($0) } }

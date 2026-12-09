@@ -41,7 +41,7 @@ struct NotificationsPopover: View {
                 Button(L10n.t("notif.clear")) { store.clear() }.disabled(store.log.isEmpty)
                 Spacer()
                 Button(L10n.t("notif.settings")) { app.selectedSection = .settings }
-            }.buttonStyle(.borderless).font(.caption)
+            }.buttonStyle(.borderless).textSelection(.disabled).font(.caption)
         }
         .padding(14).frame(width: 380).background(p.card)
         .onDisappear { store.markAllRead() }

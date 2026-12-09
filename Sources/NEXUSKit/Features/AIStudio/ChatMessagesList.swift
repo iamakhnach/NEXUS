@@ -43,7 +43,7 @@ struct ChatMessagesList: View, Equatable {
             .overlay(alignment: .bottomTrailing) {
                 if !followTail {
                     Button { proxy.scrollTo("bottom", anchor: .bottom) } label: { Image(systemName: "arrow.down.circle.fill").font(.system(size: 24)) }
-                        .buttonStyle(.plain).foregroundColor(p.accent).padding(14).help(L10n.t("ai.chat.toBottom"))
+                        .buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.accent).padding(14).help(L10n.t("ai.chat.toBottom"))
                 }
             }
         }

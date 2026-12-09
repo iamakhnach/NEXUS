@@ -57,7 +57,7 @@ struct SchedulerScreen: View {
             Button {
                 var d = TaskDraft(); d.mechanism = store.recommended; editor = d
             } label: { Label(L10n.t("sched.new"), systemImage: "plus") }
-            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless)
+            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled)
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(p.backgroundSecondary)
     }
@@ -93,7 +93,7 @@ struct SchedulerScreen: View {
                 }
             }
         }
-        .listStyle(.inset).scrollContentBackground(.hidden).background(p.background)
+        .textSelection(.disabled).listStyle(.inset).scrollContentBackground(.hidden).background(p.background)
     }
 
     private func taskRow(_ t: ScheduledTask) -> some View {
@@ -126,7 +126,7 @@ struct SchedulerScreen: View {
                 HStack {
                     Text(verbatim: t.meta.name).font(.title3.weight(.semibold)).lineLimit(2)
                     Spacer()
-                    Button { store.select(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                    Button { store.select(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled)
                 }
                 if let d = t.driftNote {
                     Label(d, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundColor(p.warning)

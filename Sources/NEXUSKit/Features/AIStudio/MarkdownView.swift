@@ -380,12 +380,12 @@ struct ChatCodeBlock: View {
                 Text(language.isEmpty ? (detected.map { $0 + " " + L10n.t("ai.chat.code.auto") } ?? L10n.t("ai.chat.code")) : language).font(.caption).foregroundColor(palette.textSecondary)
                 Text(L10n.t("ai.chat.code.lines", total)).font(.caption2).foregroundColor(palette.textSecondary)
                 Spacer()
-                if collapsible { Button(expanded ? L10n.t("ai.chat.code.collapse") : L10n.t("ai.chat.code.expand", total)) { expanded.toggle() }.buttonStyle(.borderless).font(.caption) }
+                if collapsible { Button(expanded ? L10n.t("ai.chat.code.collapse") : L10n.t("ai.chat.code.expand", total)) { expanded.toggle() }.buttonStyle(.borderless).textSelection(.disabled).font(.caption) }
                 CopyButton(text: code)
             }.padding(.horizontal, 10).padding(.vertical, 5).background(palette.border.opacity(0.35))
             HScrollText(attributed: CodeHighlightNS.attributed(shown, style: style), lines: count, lineNumbers: showLineNumbers, numberColor: NSColor(palette.textSecondary).withAlphaComponent(0.7), numberFont: style.mono(style.fontSize - 3), actions: actions)
             if collapsible && !expanded {
-                Button { expanded = true } label: { Text(L10n.t("ai.chat.code.more", total - collapseAfter)).font(.caption).frame(maxWidth: .infinity) }.buttonStyle(.borderless).padding(.bottom, 6)
+                Button { expanded = true } label: { Text(L10n.t("ai.chat.code.more", total - collapseAfter)).font(.caption).frame(maxWidth: .infinity) }.buttonStyle(.borderless).textSelection(.disabled).padding(.bottom, 6)
             }
         }
         .background(palette.backgroundSecondary).clipShape(RoundedRectangle(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
@@ -436,7 +436,7 @@ struct ChatTableView: View {
                     }
                 }
             }
-            Button { copy(tsv()) } label: { Label(L10n.t("ai.chat.table.copyTable"), systemImage: "doc.on.doc").font(.caption) }.buttonStyle(.borderless).foregroundColor(palette.textSecondary)
+            Button { copy(tsv()) } label: { Label(L10n.t("ai.chat.table.copyTable"), systemImage: "doc.on.doc").font(.caption) }.buttonStyle(.borderless).textSelection(.disabled).foregroundColor(palette.textSecondary)
         }
     }
 

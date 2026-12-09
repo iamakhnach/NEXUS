@@ -61,7 +61,7 @@ struct ChatSearchSettingsView: View {
             ForEach(settings.settings.chat.search.providers) { cfg in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Button { selected = selected == cfg.id ? nil : cfg.id } label: { Label(cfg.name, systemImage: selected == cfg.id ? "chevron.down" : "chevron.right") }.buttonStyle(.plain)
+                        Button { selected = selected == cfg.id ? nil : cfg.id } label: { Label(cfg.name, systemImage: selected == cfg.id ? "chevron.down" : "chevron.right") }.buttonStyle(.plain).textSelection(.disabled)
                         Text(cfg.kind.title).font(.caption).foregroundColor(p.textSecondary)
                         if settings.settings.chat.search.providerID == cfg.id || (settings.settings.chat.search.providerID == nil && cfg.id == settings.settings.chat.search.providers.first?.id) { Text(L10n.t("ai.search.provider.active")).font(.caption).padding(.horizontal, 6).background(p.success.opacity(0.2)).clipShape(Capsule()) }
                         Spacer()
@@ -188,7 +188,7 @@ struct ChatSourcesView: View {
                 Text(verbatim: s.title).font(.callout.weight(.medium)).lineLimit(2)
                 if let d = s.date { Text(verbatim: d).font(.caption).foregroundColor(p.textSecondary) }
                 Spacer()
-                if let u = URL(string: s.url) { Button(L10n.t("ai.search.sources.open")) { NSWorkspace.shared.open(u) }.buttonStyle(.borderless).font(.caption) }
+                if let u = URL(string: s.url) { Button(L10n.t("ai.search.sources.open")) { NSWorkspace.shared.open(u) }.buttonStyle(.borderless).textSelection(.disabled).font(.caption) }
             }
             Text(verbatim: s.url).font(.system(size: 10.5)).foregroundColor(p.textSecondary).lineLimit(1).textSelection(.enabled)
             if cited {

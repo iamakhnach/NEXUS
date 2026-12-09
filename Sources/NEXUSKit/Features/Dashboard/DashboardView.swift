@@ -290,7 +290,7 @@ private struct HeaderCard: View {
                             Image(systemName: "chevron.right").font(.caption2).foregroundColor(p.textSecondary)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).textSelection(.disabled)
                     .help(L10n.t("agent.open"))
                     item(L10n.t("dashboard.info.source"), sourceText)
                     item(L10n.t("dashboard.info.latency"),

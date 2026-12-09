@@ -117,6 +117,7 @@ private struct ServerRow: View {
                     actions(p, state: state)
                 }
         }
+        .textSelection(.disabled)
         .contentShape(Rectangle())
         .onTapGesture { app.selectedServerID = s.id }
         .contextMenu {

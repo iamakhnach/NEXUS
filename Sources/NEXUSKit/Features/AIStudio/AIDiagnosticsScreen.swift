@@ -319,7 +319,7 @@ private struct DiagProcessesPane: View {
                                 Group {
                                     stat("PID", String(pr.pid)); stat("CPU", Fmt.percent(pr.cpuPercent)); stat("RAM", Fmt.bytes(pr.rssBytes)); stat(L10n.t("ai.procs.uptime"), pr.uptimeSeconds.map { Fmt.duration(Double($0)) } ?? Fmt.dash)
                                 }
-                                Button { _ = terminal.openTab(server: connection.id, title: "top -H \(pr.pid)", command: "top -H -p \(pr.pid)"); app.selectedSection = .terminal } label: { Image(systemName: "terminal") }.buttonStyle(.borderless).help(L10n.t("ai.procs.topTerminal"))
+                                Button { _ = terminal.openTab(server: connection.id, title: "top -H \(pr.pid)", command: "top -H -p \(pr.pid)"); app.selectedSection = .terminal } label: { Image(systemName: "terminal") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.procs.topTerminal"))
                             }.padding(.vertical, 6)
                             Divider().opacity(0.4)
                         }
@@ -417,7 +417,7 @@ private struct DiagPerformancePane: View {
     private func row(_ e: AIPerfEntry) -> some View {
         let sel = selection.contains(e.id)
         return HStack(alignment: .top, spacing: 10) {
-            Button { if sel { selection.remove(e.id) } else { selection.insert(e.id) } } label: { Image(systemName: sel ? "checkmark.square.fill" : "square") }.buttonStyle(.plain)
+            Button { if sel { selection.remove(e.id) } else { selection.insert(e.id) } } label: { Image(systemName: sel ? "checkmark.square.fill" : "square") }.buttonStyle(.plain).textSelection(.disabled)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(verbatim: Fmt.dateTime(e.date)).font(.callout.weight(.medium))
@@ -466,7 +466,7 @@ struct AIAlertsPanel: View {
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2).foregroundColor(p.textSecondary)
                 }.padding(.horizontal, 14).padding(.vertical, 5).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).textSelection(.disabled)
             if open {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(center.active) { e in
