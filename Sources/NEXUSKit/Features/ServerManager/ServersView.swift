@@ -148,12 +148,15 @@ private struct ServerRow: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
-            Button {
-                var u = connection.profile; u.isFavorite.toggle(); servers.update(u)
-            } label: { Image(systemName: connection.profile.isFavorite ? "star.fill" : "star") }
-                .help(L10n.t("servers.favorite"))
-            Button(action: onEdit) { Image(systemName: "pencil") }.help(L10n.t("servers.edit"))
-            Button { confirmDelete = true } label: { Image(systemName: "trash") }.help(L10n.t("servers.delete"))
+            // Редкие действия — в меню: на карточке остаётся только подключение, а удаление не под рукой.
+            Menu {
+                Button(L10n.t("servers.favorite")) { var u = connection.profile; u.isFavorite.toggle(); servers.update(u) }
+                Button(L10n.t("servers.edit"), action: onEdit)
+                Button(L10n.t("servers.duplicate")) { duplicate() }
+                Divider()
+                Button(L10n.t("servers.delete"), role: .destructive) { confirmDelete = true }
+            } label: { Image(systemName: "ellipsis.circle") }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
     }
 

@@ -9,7 +9,6 @@ struct CommandsScreen: View {
     @EnvironmentObject private var library: CommandLibrary
     @EnvironmentObject private var themes: ThemeStore
     @EnvironmentObject private var app: AppState
-    @EnvironmentObject private var manager: ConnectionManager
 
     enum Filter: Hashable { case all, favorites, category(CommandCategory) }
 
@@ -19,6 +18,7 @@ struct CommandsScreen: View {
     @State private var editing: SavedCommand?
     @State private var runningCommand: SavedCommand?
     @State private var deleteCommand: SavedCommand?
+    @State private var hovered: UUID?
 
     private var p: Palette { themes.palette }
 
@@ -35,7 +35,7 @@ struct CommandsScreen: View {
 
     var body: some View {
         HSplitView {
-            categories.frame(minWidth: 170, idealWidth: 190, maxWidth: 230)
+            categories.frame(minWidth: 150, idealWidth: 170, maxWidth: 220)
             VStack(spacing: 0) {
                 toolbar
                 Rectangle().fill(p.border).frame(height: 1)
@@ -86,7 +86,6 @@ struct CommandsScreen: View {
             .padding(.horizontal, 8).padding(.vertical, 4).background(p.card).clipShape(RoundedRectangle(cornerRadius: 6))
             Spacer()
             if app.selectedServerID == nil { Label(L10n.t("cmd.noServer"), systemImage: "exclamationmark.circle").font(.caption).foregroundColor(p.warning) }
-            else if let s = manager.connection(for: app.selectedServerID) { Text(L10n.t("cmd.onServer", s.profile.name)).font(.caption).foregroundColor(p.textSecondary) }
             Menu {
                 Button(L10n.t("cmd.import")) { importFile() }
                 Button(L10n.t("cmd.export.all")) { exportFile(nil) }
@@ -119,9 +118,13 @@ struct CommandsScreen: View {
                     if library.running.contains(where: { id in library.runs.first { $0.id == id }?.commandID == c.id }) { ProgressView().controlSize(.small) }
                     Button { library.toggleFavorite(c.id) } label: { Image(systemName: c.favorite ? "star.fill" : "star").foregroundColor(c.favorite ? p.warning : p.textSecondary) }
                         .buttonStyle(.plain).textSelection(.disabled).help(L10n.t("cmd.favorite"))
+                        .opacity(c.favorite || hovered == c.id || selection == c.id ? 1 : 0)
                     Button { startRun(c) } label: { Image(systemName: "play.fill") }.buttonStyle(.borderless).textSelection(.disabled)
                         .disabled(app.selectedServerID == nil).help(L10n.t("cmd.run"))
+                        .opacity(hovered == c.id || selection == c.id ? 1 : 0)
                 }
+                .contentShape(Rectangle())
+                .onHover { inside in if inside { hovered = c.id } else if hovered == c.id { hovered = nil } }
                 .tag(c.id)
                 .contextMenu {
                     Button(L10n.t("cmd.run")) { startRun(c) }.disabled(app.selectedServerID == nil)
