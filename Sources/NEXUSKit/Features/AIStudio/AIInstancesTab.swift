@@ -22,12 +22,18 @@ struct AIInstancesTab: View {
     @State private var confirmRestart: String?
     @State private var confirmDelete: String?
     @State private var apiResults: [String: String] = [:]
+    /// Раскрыты ли проверки запуска: пока пользователь не трогал, раскрыты только при замечаниях.
+    @State private var checksOpen: [String: Bool] = [:]
 
     private var p: Palette { themes.palette }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Picker("", selection: $pane) { ForEach(InstancesPane.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520)
+            HStack(spacing: 12) {
+                Picker("", selection: $pane) { ForEach(InstancesPane.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520)
+                Spacer(minLength: 0)
+                if pane == .instances { newButton }
+            }
             if let n = controller.notice { HStack { Text(verbatim: n).font(.callout); Spacer(); Button { controller.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).textSelection(.disabled) }
                 .padding(8).background(p.warning.opacity(0.18)).clipShape(RoundedRectangle(cornerRadius: 8)) }
             if let c = controller.connectionIssue, connection.state == .connected { Label(c, systemImage: "wifi.exclamationmark").font(.caption).foregroundColor(p.warning) }
@@ -61,15 +67,16 @@ struct AIInstancesTab: View {
 
     // MARK: Экземпляры
 
+    private var missingPrerequisites: Bool { studio.registry.artifacts.isEmpty || studio.registry.runtimes.isEmpty || studio.registry.configs.isEmpty }
+
+    private var newButton: some View {
+        Button { editorArtifact = nil; showEditor = true } label: { Label(L10n.t("ai.studio.instances.new"), systemImage: "plus") }.buttonStyle(.borderedProminent)
+            .disabled(missingPrerequisites)
+    }
+
     private var instancesPane: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L10n.t("ai.studio.instances.title")).font(.headline)
-                Spacer()
-                Button { editorArtifact = nil; showEditor = true } label: { Label(L10n.t("ai.studio.instances.new"), systemImage: "plus") }.buttonStyle(.borderedProminent)
-                    .disabled(studio.registry.artifacts.isEmpty || studio.registry.runtimes.isEmpty || studio.registry.configs.isEmpty)
-            }
-            if studio.registry.artifacts.isEmpty || studio.registry.runtimes.isEmpty || studio.registry.configs.isEmpty {
+            if missingPrerequisites {
                 Text(L10n.t("ai.studio.instances.prereq")).font(.caption).foregroundColor(p.textSecondary)
             }
             if studio.registry.instances.isEmpty {
@@ -146,12 +153,17 @@ struct AIInstancesTab: View {
                     }.font(.caption)
                 }
                 if !info.preflight.isEmpty {
-                    ForEach(info.preflight) { c in
-                        HStack(alignment: .top, spacing: 6) {
-                            Image(systemName: c.status == .ok ? "checkmark.circle.fill" : (c.status == .warn ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")).foregroundColor(c.status == .ok ? p.success : (c.status == .warn ? p.warning : p.error)).font(.caption)
-                            Text(verbatim: c.message).font(.caption)
-                        }
-                    }
+                    let passed = info.preflight.filter { $0.status == .ok }.count
+                    DisclosureGroup(isExpanded: Binding(get: { checksOpen[inst.id] ?? (passed < info.preflight.count) }, set: { checksOpen[inst.id] = $0 })) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(info.preflight) { c in
+                                HStack(alignment: .top, spacing: 6) {
+                                    Image(systemName: c.status == .ok ? "checkmark.circle.fill" : (c.status == .warn ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")).foregroundColor(c.status == .ok ? p.success : (c.status == .warn ? p.warning : p.error)).font(.caption)
+                                    Text(verbatim: c.message).font(.caption)
+                                }
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    } label: { Text(L10n.t("ai.studio.instances.checks", passed, info.preflight.count)) }.font(.caption)
                 }
                 if !info.startLog.isEmpty {
                     Text(verbatim: info.startLog.joined(separator: "\n")).font(.system(size: 11, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8).background(p.background).clipShape(RoundedRectangle(cornerRadius: 6))

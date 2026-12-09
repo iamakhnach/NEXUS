@@ -1819,7 +1819,7 @@
 "ai.studio.models.usedBy" = "Используется: %1$@";
 "ai.studio.models.reread" = "Перечитать метаданные";
 "ai.studio.models.remove" = "Убрать из каталога";
-"ai.studio.instances.title" = "Экземпляры моделей";
+"ai.studio.instances.checks" = "Проверки запуска: %d из %d";
 "ai.studio.instances.new" = "Новый экземпляр";
 "ai.studio.instances.create" = "Создать экземпляр";
 "ai.studio.instances.edit" = "Изменить";
