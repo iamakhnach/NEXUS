@@ -73,7 +73,11 @@ public struct SavedCommand: Codable, Identifiable, Equatable, Sendable {
         self.hotkey = hotkey; self.created = created
     }
 
-    public var needsConfirmation: Bool { confirm || sudo || CommandSafety.isDangerous(text) }
+    public var needsConfirmation: Bool { confirm || sudo || CommandSafety.usesSudo(text) || CommandSafety.isDangerous(text) }
+
+    /// Нужны ли права администратора при этом способе запуска. В фоне терминала нет, и `sudo` из текста команды
+    /// не смог бы спросить пароль, поэтому такая команда целиком выполняется с правами администратора.
+    public func runsAsAdmin(_ target: RunTarget) -> Bool { sudo || (target == .background && CommandSafety.usesSudo(text)) }
 
     /// Ошибка заполнения карточки команды (nil — всё верно).
     public var validationError: String? {
@@ -163,6 +167,11 @@ public enum CommandSafety {
         #">\s*/dev/(sd|nvme|vd|hd)\w+"#, #"\bchmod\s+(-R\s+)?[0-7]*777\b"#, #"\bchown\s+-R\b"#, #":\(\)\s*\{"#,
         #"\b(curl|wget)\b[^|;]*\|\s*(sudo\s+)?(ba|z)?sh\b"#, #"\bkill(all)?\s+-9\b"#, #"\biptables\s+(-F|--flush)"#, #"\bdrop\s+(table|database)\b"#,
     ]
+
+    /// Вызывает ли текст `sudo` как команду (а не просто упоминает слово, как `getent group sudo`).
+    public static func usesSudo(_ text: String) -> Bool {
+        text.range(of: #"(?m)(?:^|[;&|(]|\b(?:then|do|else)\s)[ \t]*sudo(?![-\w])"#, options: .regularExpression) != nil
+    }
 
     public static func isDangerous(_ text: String) -> Bool {
         patterns.contains { text.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }

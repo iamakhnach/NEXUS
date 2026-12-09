@@ -157,7 +157,7 @@ public final class CommandLibrary: ObservableObject {
             runs.append(run)
             running.insert(run.id)
             persistRuns()
-            let sudo = c.sudo
+            let sudo = c.runsAsAdmin(.background)
             tasks[run.id] = Task { [weak self] in
                 guard let self else { return }
                 await self.executeBackground(run.id, script: rendered, sudo: sudo, serverID: serverID, connection: conn)
@@ -170,7 +170,7 @@ public final class CommandLibrary: ObservableObject {
         guard let bundle = admin?.bundle(for: connection) else { finishRun(id, code: nil, out: "", error: L10n.t("cmd.error.notConnected")); return }
         do {
             let out: AdminOutput
-            if sudo { out = try await bundle.executor.runAndWait(title: L10n.t("cmd.sudo.title", runs.first { $0.id == id }?.commandName ?? ""), script: script) }
+            if sudo { out = try await bundle.executor.runAndWait(title: L10n.t("cmd.sudo.title", runs.first { $0.id == id }?.commandName ?? ""), script: script, timeout: 600, inBackground: true) }
             else { out = try await bundle.runner.run(script, timeout: 600) }
             finishRun(id, code: Int(out.exitCode), out: out.stdout + (out.stderr.isEmpty ? "" : (out.stdout.isEmpty ? "" : "\n") + out.stderr), error: nil)
         } catch is CancellationError {

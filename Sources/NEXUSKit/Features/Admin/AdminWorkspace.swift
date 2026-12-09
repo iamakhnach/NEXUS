@@ -6,64 +6,108 @@ import Combine
 @MainActor
 public final class PrivilegedExecutor: ObservableObject {
     public struct Pending: Identifiable {
-        public let id = UUID()
+        public let id: UUID
         public let title: String
         let script: String
+        let timeout: TimeInterval
+        /// Долгая команда: после проверки пароля окно закрывается, а команда продолжает выполняться в фоне.
+        let inBackground: Bool
+        /// Сообщает ожидающему, что запрос отменён и результата не будет.
+        let cancelled: (() -> Void)?
         let completion: (Result<AdminOutput, Error>) -> Void
     }
 
     @Published public var pending: Pending?
     @Published public private(set) var passwordError: String?
     @Published public private(set) var busy = false
+    /// Идёт проверка введённого пароля (окно пароля открыто).
+    @Published public private(set) var submitting = false
     public let runner: AdminRunner
+    private var abandoned: Set<UUID> = []
 
     public init(runner: AdminRunner) { self.runner = runner }
 
+    /// Для экранов без выбранного сервера: запросов пароля у него не бывает.
+    static let idle = PrivilegedExecutor(runner: AdminRunner(executor: NullExecutor()))
+
     /// Запускает скрипт с правами администратора. Если нужен пароль, открывается окно ввода.
     public func run(title: String, script: String, completion: @escaping (Result<AdminOutput, Error>) -> Void) {
+        start(Pending(id: UUID(), title: title, script: script, timeout: 60, inBackground: false, cancelled: nil, completion: completion))
+    }
+
+    private func start(_ request: Pending) {
         Task {
             busy = true
             defer { busy = false }
             do {
-                completion(.success(try await runner.runPrivileged(script)))
+                request.completion(.success(try await runner.runPrivileged(request.script, timeout: request.timeout)))
             } catch AdminError.needsPassword {
+                if abandoned.remove(request.id) != nil { request.cancelled?(); return }
+                // Окно одно: прежний запрос, так и не получивший пароля, отменяется, а не теряется.
+                cancelPending()
                 passwordError = nil
-                pending = Pending(title: title, script: script, completion: completion)
+                pending = request
             } catch {
-                completion(.failure(error))
+                request.completion(.failure(error))
             }
         }
     }
 
     public func submit(password: String) {
-        guard let p = pending, !busy else { return }
+        guard let p = pending, !submitting else { return }
         Task {
+            submitting = true
             busy = true
-            defer { busy = false }
-            do {
-                let out = try await runner.runPrivileged(p.script, password: password)
+            defer { submitting = false; busy = false }
+            if p.inBackground {
+                // Сначала только проверяем пароль, чтобы окно не висело всё время работы команды.
+                do { _ = try await runner.runPrivileged("true", password: password, timeout: 30) }
+                catch AdminError.wrongPassword { passwordError = AdminError.wrongPassword.errorDescription; return }
+                catch { /* sudo может разрешать только отдельные команды: ответ даст сам запуск. */ }
+                guard pending?.id == p.id else { return }
                 pending = nil
                 passwordError = nil
+                submitting = false
+                do { p.completion(.success(try await runner.runPrivileged(p.script, password: password, timeout: p.timeout))) }
+                catch { p.completion(.failure(error)) }
+                return
+            }
+            do {
+                let out = try await runner.runPrivileged(p.script, password: password, timeout: p.timeout)
+                if pending?.id == p.id { pending = nil; passwordError = nil } else if p.cancelled != nil { return }
                 p.completion(.success(out))
             } catch AdminError.wrongPassword {
                 passwordError = AdminError.wrongPassword.errorDescription
             } catch {
-                pending = nil
+                if pending?.id == p.id { pending = nil } else if p.cancelled != nil { return }
                 p.completion(.failure(error))
             }
         }
     }
 
     /// То же, что `run`, но с ожиданием результата (включая окно пароля).
-    public func runAndWait(title: String, script: String) async throws -> AdminOutput {
-        try await withCheckedThrowingContinuation { cont in
-            run(title: title, script: script) { cont.resume(with: $0) }
+    /// Отмена окна или самой задачи завершает ожидание ошибкой `CancellationError`.
+    public func runAndWait(title: String, script: String, timeout: TimeInterval = 60, inBackground: Bool = false) async throws -> AdminOutput {
+        let id = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { cont in
+                start(Pending(id: id, title: title, script: script, timeout: timeout, inBackground: inBackground,
+                              cancelled: { cont.resume(throwing: CancellationError()) }, completion: { cont.resume(with: $0) }))
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.abandon(id) }
         }
     }
 
+    private func abandon(_ id: UUID) {
+        if pending?.id == id { cancelPending() } else if busy { abandoned.insert(id) }
+    }
+
     public func cancelPending() {
+        let p = pending
         pending = nil
         passwordError = nil
+        p?.cancelled?()
     }
 }
 
@@ -83,10 +127,10 @@ struct PasswordSheet: View {
                 .textFieldStyle(.roundedBorder).frame(width: 340)
             if let e = executor.passwordError { Text(e).font(.caption).foregroundColor(p.error) }
             HStack {
-                if executor.busy { ProgressView().controlSize(.small) }
+                if executor.submitting { ProgressView().controlSize(.small) }
                 Spacer()
                 Button(L10n.t("common.cancel")) { password = ""; executor.cancelPending() }.keyboardShortcut(.cancelAction)
-                Button(L10n.t("admin.sudo.run"), action: submit).keyboardShortcut(.defaultAction).disabled(password.isEmpty || executor.busy)
+                Button(L10n.t("admin.sudo.run"), action: submit).keyboardShortcut(.defaultAction).disabled(password.isEmpty || executor.submitting)
             }
         }
         .padding(20)
@@ -101,13 +145,20 @@ struct PasswordSheet: View {
     }
 }
 
-extension View {
-    /// Окно запроса пароля sudo для действий этого экрана.
-    func privilegePrompt(_ executor: PrivilegedExecutor) -> some View {
-        sheet(item: Binding(get: { executor.pending }, set: { if $0 == nil { executor.cancelPending() } })) { p in
+/// Следит за самим исполнителем: без этого окно появлялось бы, только когда экран перерисуется по другой причине.
+private struct PrivilegePrompt: ViewModifier {
+    @ObservedObject var executor: PrivilegedExecutor
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { executor.pending }, set: { if $0 == nil { executor.cancelPending() } })) { p in
             PasswordSheet(executor: executor, pending: p)
         }
     }
+}
+
+extension View {
+    /// Окно запроса пароля sudo для действий этого экрана.
+    func privilegePrompt(_ executor: PrivilegedExecutor) -> some View { modifier(PrivilegePrompt(executor: executor)) }
 }
 
 /// Состояние разделов управления для каждого сервера: переживает смену раздела.

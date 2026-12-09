@@ -19,6 +19,8 @@ struct CommandsScreen: View {
     @State private var runningCommand: SavedCommand?
     @State private var deleteCommand: SavedCommand?
     @State private var hovered: UUID?
+    @EnvironmentObject private var admin: AdminWorkspace
+    @EnvironmentObject private var manager: ConnectionManager
 
     private var p: Palette { themes.palette }
 
@@ -49,6 +51,7 @@ struct CommandsScreen: View {
         .overlay(alignment: .bottom) { NoticeBanner(text: $library.notice, palette: p) }
         .onAppear { if let c = library.pendingRun { runningCommand = c; library.pendingRun = nil } }
         .onChange(of: library.pendingRun) { c in if let c { runningCommand = c; library.pendingRun = nil } }
+        .privilegePrompt(sudoExecutor)
         .sheet(item: $editing) { c in CommandEditorSheet(library: library, draft: c) }
         .sheet(item: $runningCommand) { c in RunCommandSheet(library: library, command: c) }
         .confirmationDialog(deleteCommand.map { L10n.t("cmd.delete.title", $0.name) } ?? "", isPresented: Binding(get: { deleteCommand != nil }, set: { if !$0 { deleteCommand = nil } }), titleVisibility: .visible) {
@@ -57,6 +60,11 @@ struct CommandsScreen: View {
                 Button(L10n.t("common.cancel"), role: .cancel) { deleteCommand = nil }
             }
         } message: { Text(L10n.t("cmd.delete.message")) }
+    }
+
+    /// Окно пароля sudo для фоновых команд выбранного сервера.
+    private var sudoExecutor: PrivilegedExecutor {
+        manager.connection(for: app.selectedServerID).map { admin.bundle(for: $0).executor } ?? .idle
     }
 
     // MARK: Категории
@@ -258,6 +266,7 @@ struct RunCommandSheet: View {
 
     var body: some View {
         let conn = manager.connection(for: app.selectedServerID)
+        let asAdmin = command.runsAsAdmin(target)
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.t("cmd.run.title", command.name)).font(.headline)
             if let c = conn { Text(L10n.t("cmd.onServer", c.profile.name)).font(.caption).foregroundColor(p.textSecondary) }
@@ -269,8 +278,8 @@ struct RunCommandSheet: View {
             }
             Picker(L10n.t("cmd.run.target"), selection: $target) { ForEach(RunTarget.allCases) { Text($0.title).tag($0) } }
             VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.t(command.sudo ? "cmd.run.willRunSudo" : "cmd.run.willRun")).font(.caption).foregroundColor(p.textSecondary)
-                Text(verbatim: command.sudo ? CommandLibrary.terminalText(preview ?? command.text, sudo: true) : (preview ?? command.text))
+                Text(L10n.t(asAdmin ? "cmd.run.willRunSudo" : "cmd.run.willRun")).font(.caption).foregroundColor(p.textSecondary)
+                Text(verbatim: asAdmin ? CommandLibrary.terminalText(preview ?? command.text, sudo: true) : (preview ?? command.text))
                     .font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(8).background(p.background).clipShape(RoundedRectangle(cornerRadius: 6))
             }
@@ -279,7 +288,7 @@ struct RunCommandSheet: View {
                     .toggleStyle(.checkbox)
                     .foregroundColor(CommandSafety.isDangerous(command.text) ? p.error : p.text)
             }
-            if command.sudo { Text(L10n.t("cmd.run.sudoHint")).font(.caption).foregroundColor(p.textSecondary) }
+            if asAdmin { Text(L10n.t("cmd.run.sudoHint")).font(.caption).foregroundColor(p.textSecondary) }
             if let e = error { Text(e).font(.caption).foregroundColor(p.error) }
             HStack {
                 Spacer()

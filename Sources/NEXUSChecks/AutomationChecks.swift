@@ -78,6 +78,51 @@ func runAutomationChecks() async {
         check(Set(defaults.map(\.name)).count == defaults.count)
     }
 
+    await test("Команды: sudo в тексте даёт права администратора только фоновому запуску") {
+        for yes in ["sudo apt update", "cd /tmp && sudo ls", "true; sudo -u www-data id", "(sudo id)", "x=1\n  sudo reboot", "if true; then sudo id; fi"] {
+            check(CommandSafety.usesSudo(yes), "вызывает sudo: \(yes)")
+        }
+        for no in ["getent group sudo wheel", "grep sudo /var/log/auth.log", "sudoedit-like", "ls sudo.log", "echo pseudo"] {
+            check(!CommandSafety.usesSudo(no), "не вызывает sudo: \(no)")
+        }
+        let c = SavedCommand(name: "a", text: "sudo apt update")
+        check(c.runsAsAdmin(.background) && !c.runsAsAdmin(.newTab) && !c.runsAsAdmin(.currentTab) && c.needsConfirmation)
+        check(SavedCommand(name: "a", text: "ls", sudo: true).runsAsAdmin(.newTab) && !SavedCommand(name: "a", text: "ls").runsAsAdmin(.background))
+    }
+
+    await test("Права администратора: пароль в фоне, повтор после ошибки, отмена не оставляет запуск висеть") {
+        let fake = SudoPromptFake()
+        let executor = PrivilegedExecutor(runner: AdminRunner(executor: fake))
+
+        let first = Task { try await executor.runAndWait(title: "t", script: "apt-get update", timeout: 600, inBackground: true) }
+        await checkA(await waitUntil(5) { executor.pending != nil }, "пароль запрошен")
+        executor.submit(password: "wrong")
+        await checkA(await waitUntil(5) { executor.passwordError != nil && !executor.submitting }, "неверный пароль: окно остаётся")
+        check(executor.pending != nil)
+        executor.submit(password: "secret")
+        let out = try await first.value
+        check(out.ok && executor.pending == nil && fake.timeouts.last == 600, "команда выполнена с долгим лимитом")
+
+        let second = Task { try await executor.runAndWait(title: "t", script: "id") }
+        await checkA(await waitUntil(5) { executor.pending != nil })
+        executor.cancelPending()
+        do { _ = try await second.value; check(false) } catch { check(error is CancellationError, "отмена окна") }
+
+        let third = Task { try await executor.runAndWait(title: "t", script: "id") }
+        await checkA(await waitUntil(5) { executor.pending != nil })
+        third.cancel()
+        do { _ = try await third.value; check(false) } catch { check(error is CancellationError, "отмена запуска") }
+        check(executor.pending == nil)
+
+        let older = Task { try await executor.runAndWait(title: "старый", script: "id") }
+        await checkA(await waitUntil(5) { executor.pending?.title == "старый" })
+        let newer = Task { try await executor.runAndWait(title: "новый", script: "id") }
+        await checkA(await waitUntil(5) { executor.pending?.title == "новый" })
+        do { _ = try await older.value; check(false) } catch { check(error is CancellationError, "вытесненный запрос завершён") }
+        executor.cancelPending()
+        _ = try? await newer.value
+    }
+
     await test("Команды: экспорт и импорт без горячих клавиш, с переименованием и отбраковкой") {
         var a = SavedCommand(name: "Свободное место", text: "df -h", favorite: true, hotkey: "d")
         a.category = .disks
@@ -360,4 +405,19 @@ func runAutomationChecks() async {
         check(t2.count == 1 && t2[0].kind == .comment)
         check(SyntaxHighlighter.validate("{\"a\": 1}", format: .json) == nil && SyntaxHighlighter.validate("{\"a\": }", format: .json) != nil && SyntaxHighlighter.validate("{bad", format: .yaml) == nil)
     }
+}
+
+/// Сервер, на котором sudo спрашивает пароль «secret».
+private final class SudoPromptFake: RemoteExecutor, @unchecked Sendable {
+    private(set) var timeouts: [TimeInterval] = []
+    var isReadyForCommands: Bool { true }
+    private func answer(_ out: String = "", _ err: String = "", _ code: Int32 = 0) -> ExecResult { ExecResult(stdout: Data(out.utf8), stderr: err, exitCode: code) }
+    func exec(_ command: String, timeout: TimeInterval) async throws -> ExecResult { try await exec(command, input: nil, timeout: timeout) }
+    func exec(_ command: String, input: Data?, timeout: TimeInterval) async throws -> ExecResult {
+        timeouts.append(timeout)
+        if command.contains("sudo -n") { return answer("", "sudo: a password is required", 1) }
+        if command.contains("NXPW") { return input == Data("secret\n".utf8) ? answer("ok") : answer("", "Sorry, try again.", 1) }
+        return answer("1000\n")
+    }
+    func openStream(_ command: String) async throws -> AgentTransport { throw SSHError.notConnected }
 }
