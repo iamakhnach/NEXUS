@@ -17,6 +17,7 @@ public final class CommandLibrary: ObservableObject {
     private weak var admin: AdminWorkspace?
     private weak var terminal: TerminalWorkspace?
     private var tasks: [UUID: Task<Void, Never>] = [:]
+    public var onRunFinished: ((CommandRun) -> Void)?
     public static let maxRuns = 300
     static let outputLimit = 100_000
 
@@ -186,6 +187,7 @@ public final class CommandLibrary: ObservableObject {
             runs[i].exitCode = code
             runs[i].output = String(out.prefix(Self.outputLimit))
             runs[i].error = error
+            onRunFinished?(runs[i])
         }
         running.remove(id)
         tasks[id] = nil

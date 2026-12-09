@@ -51,6 +51,8 @@ public final class NotificationCenterStore: ObservableObject {
     public static let maxLog = 200
     public var sampleInterval: TimeInterval = 30
     public var now: () -> Date = Date.init
+    /// Проигрывание звука; приложение подставляет настоящее, проверки — своё.
+    public var playSound: (AppSound) -> Void = { _ in }
 
     public init(notifier: SystemNotifier = MacSystemNotifier(),
                 settingsStore: JSONFileStore<NotificationSettings> = JSONFileStore(fileName: "notifications.json"),
@@ -72,12 +74,30 @@ public final class NotificationCenterStore: ObservableObject {
     public func markAllRead() { for i in log.indices { log[i].read = true }; saveLog() }
     public func clear() { log = []; saveLog() }
 
+    // MARK: Звуки
+
+    /// Звук события без уведомления: учитывает общий выключатель, режим тишины и выбор серверов.
+    public func chime(_ sound: AppSound, serverID: UUID? = nil) {
+        guard settings.sound, !settings.quiet.isActive(at: now()), settings.allows(server: serverID) else { return }
+        playSound(sound)
+    }
+
+    public static func sound(for kind: NotificationKind) -> AppSound {
+        switch kind {
+        case .serverDisconnected: return .disconnected
+        case .serverReconnected: return .connected
+        case .cpuHigh, .ramHigh, .diskLow, .cpuTemp, .gpuTemp: return .alert
+        case .serviceFailed, .scenarioError: return .error
+        case .taskFinished, .transferFinished: return .success
+        }
+    }
+
     // MARK: Публикация
 
     /// Единая точка: проверяет включён ли тип и сервер, подавляет повторы, учитывает режим тишины.
     @discardableResult
     public func post(_ kind: NotificationKind, serverID: UUID?, serverName: String, title: String, body: String,
-                     dedupeKey: String? = nil, minInterval: TimeInterval = 0) -> Bool {
+                     dedupeKey: String? = nil, minInterval: TimeInterval = 0, sound: AppSound? = nil) -> Bool {
         guard settings.rule(kind).enabled, settings.allows(server: serverID) else { return false }
         // Тексты могут содержать данные с сервера (имена служб, задач, файлов): управляющие символы убираем.
         let title = Sanitize.text(title, maxLength: 200), body = Sanitize.text(body, maxLength: 500), serverName = Sanitize.text(serverName, maxLength: 100)
@@ -87,7 +107,9 @@ public final class NotificationCenterStore: ObservableObject {
         let n = AppNotification(id: UUID(), date: t, kind: kind, serverID: serverID, serverName: serverName, title: title, body: body, silent: silent, read: false)
         log.append(n)
         saveLog()
-        if !silent { notifier.deliver(id: n.id, title: title, body: body, sound: settings.sound) }
+        // Звук играет само приложение, поэтому всплывающее окно macOS показывается без своего.
+        if !silent { notifier.deliver(id: n.id, title: title, body: body, sound: false) }
+        if !silent && settings.sound { playSound(sound ?? Self.sound(for: kind)) }
         return true
     }
 
@@ -109,6 +131,8 @@ public final class NotificationCenterStore: ObservableObject {
             post(.serverReconnected, serverID: id, serverName: name, title: L10n.t("notif.title.serverReconnected", name),
                  body: L10n.t("notif.body.serverReconnected"), dedupeKey: "reconn|\(id)", minInterval: 30)
         } else if new == .connected || c.disconnectedByUser {
+            if new == .connected, old != .connected { chime(.connected, serverID: id) }
+            else if old == .connected, new != .connected { chime(.disconnected, serverID: id) }
             lostServers.remove(id)
             if new == .connected { expectedLoss[id] = nil }
         }
@@ -121,9 +145,15 @@ public final class NotificationCenterStore: ObservableObject {
                  body: item.name, dedupeKey: "xfer|\(item.id)", minInterval: 1)
         case .failed(let m):
             post(.transferFinished, serverID: serverID, serverName: serverName, title: L10n.t("notif.title.transferFail", serverName),
-                 body: "\(item.name): \(m)", dedupeKey: "xfer|\(item.id)", minInterval: 1)
+                 body: "\(item.name): \(m)", dedupeKey: "xfer|\(item.id)", minInterval: 1, sound: .error)
         default: break
         }
+    }
+
+    /// Завершение фоновой команды: уведомления нет, только звук. Отменённый запуск молчит.
+    public func commandFinished(_ run: CommandRun) {
+        guard run.error != L10n.t("cmd.run.cancelled") else { return }
+        chime(run.exitCode == 0 ? .success : .error, serverID: run.serverID)
     }
 
     public func scenarioFinished(_ run: ScenarioRun) {

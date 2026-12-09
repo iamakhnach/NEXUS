@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import NEXUSKit
 
@@ -51,7 +52,7 @@ func runAutomationChecks2() async {
         let store = make()
         let a = UUID(), b = UUID()
         check(store.post(.serviceFailed, serverID: a, serverName: "А", title: "Ошибка", body: "nginx"))
-        check(notifier.delivered.count == 1 && notifier.delivered[0].1 == true && store.unreadCount == 1)
+        check(notifier.delivered.count == 1 && notifier.delivered[0].1 == false && store.unreadCount == 1, "окно macOS без своего звука: играет приложение")
         let dupFirst = store.post(.serverDisconnected, serverID: a, serverName: "А", title: "D", body: "", dedupeKey: "d", minInterval: 60)
         let dupSecond = store.post(.serverDisconnected, serverID: a, serverName: "А", title: "D", body: "", dedupeKey: "d", minInterval: 60)
         check(dupFirst && !dupSecond, "повтор в течение минуты подавлен")
@@ -249,6 +250,37 @@ func runAutomationChecks2() async {
         store.expectLoss(serverID: prof.id, seconds: 0)
         store.connectionTransition(c, from: .connected, to: .failed("обрыв"))
         check(store.log.last?.kind == .serverDisconnected, "неожиданный обрыв по-прежнему сообщается")
+    }
+
+    await test("Звуки: сигнал формируется, события выбирают свой звук, выключатель и тишина соблюдаются") {
+        for s in AppSound.allCases {
+            let pcm = s.samples()
+            let peak = pcm.map { abs($0) }.max() ?? 0
+            check(peak > 0.02 && peak < 1, "\(s): пик \(peak)")
+            check(abs(pcm.last ?? 1) < 0.001, "\(s): без щелчка в конце")
+            let wav = s.wav()
+            check(wav.count == 44 + pcm.count * 2 && wav.starts(with: Array("RIFF".utf8)), "\(s): WAV")
+            check(NSSound(data: wav) != nil, "\(s): macOS читает WAV")
+        }
+        let dir = tempURL("snd").deletingLastPathComponent()
+        let store = NotificationCenterStore(notifier: FakeNotifier(), settingsStore: JSONFileStore(url: dir.appendingPathComponent("s.json")), logStore: JSONFileStore(url: dir.appendingPathComponent("l.json")))
+        var played: [AppSound] = []
+        store.playSound = { played.append($0) }
+        var run = CommandRun(commandID: UUID(), commandName: "c", serverID: UUID(), serverName: "s", target: .background, command: "true")
+        run.exitCode = 0; store.commandFinished(run)
+        run.exitCode = 1; store.commandFinished(run)
+        run.error = L10n.t("cmd.run.cancelled"); store.commandFinished(run)
+        check(played == [.success, .error], "команда: \(played)")
+        played = []
+        store.post(.diskLow, serverID: nil, serverName: "s", title: "t", body: "b")
+        check(played == [.alert], "уведомление: \(played)")
+        played = []
+        store.settings.quiet.manual = true
+        store.chime(.success); store.post(.scenarioError, serverID: nil, serverName: "s", title: "t", body: "b")
+        check(played.isEmpty, "режим тишины молчит")
+        store.settings.quiet.manual = false; store.settings.sound = false
+        store.chime(.success); store.post(.cpuHigh, serverID: nil, serverName: "s", title: "t", body: "b")
+        check(played.isEmpty, "выключатель молчит")
     }
 
     await test("Стандартная библиотека: ~90 команд, корректные карточки, безопасные настройки, обновление без возврата удалённых") {

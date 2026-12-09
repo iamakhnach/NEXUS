@@ -45,6 +45,7 @@ for bundle in "$BIN_DIR"/*.bundle; do
   [ -e "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
 cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp docs/THIRD_PARTY.md "$APP/Contents/Resources/THIRD_PARTY.md"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

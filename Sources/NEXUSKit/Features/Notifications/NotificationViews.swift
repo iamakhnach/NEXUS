@@ -68,7 +68,14 @@ struct NotificationSettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 Toggle(L10n.t("notif.system"), isOn: $store.settings.systemNotifications).onChange(of: store.settings.systemNotifications) { if $0 { store.requestAuthorization() } }
-                Toggle(L10n.t("notif.sound"), isOn: $store.settings.sound)
+                HStack(spacing: 10) {
+                    Toggle(L10n.t("notif.sound"), isOn: $store.settings.sound)
+                    Menu(L10n.t("notif.sound.preview")) {
+                        ForEach(AppSound.allCases, id: \.self) { s in
+                            Button(L10n.t("notif.sound.\(s.rawValue)")) { SoundPlayer.play(s) }
+                        }
+                    }.fixedSize()
+                }
                 Text(L10n.t("notif.quiet.title")).font(.headline).padding(.top, 6)
                 Toggle(L10n.t("notif.quiet.manual"), isOn: $store.settings.quiet.manual)
                 Toggle(L10n.t("notif.quiet.scheduled"), isOn: $store.settings.quiet.scheduled)

@@ -13,7 +13,7 @@ public final class AIChatNotifier {
     private var authorizationRequested = false
 
     public init(settings: @escaping () -> AINotificationSettings, system: SystemNotifier = MacSystemNotifier(),
-                playSound: @escaping (Bool) -> Void = { isError in (NSSound(named: isError ? "Basso" : "Glass"))?.play() },
+                playSound: @escaping (Bool) -> Void = { isError in Task { @MainActor in SoundPlayer.play(isError ? .error : .success) } },
                 appIsActive: @escaping () -> Bool = { NSApp.isActive }) {
         self.settings = settings; self.system = system; self.playSound = playSound; self.appIsActive = appIsActive
     }

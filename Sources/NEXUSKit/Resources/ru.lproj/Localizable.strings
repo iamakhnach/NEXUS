@@ -1257,7 +1257,13 @@
 "notif.settings" = "Настройки";
 "notif.quiet.on" = "Режим тишины";
 "notif.system" = "Системные уведомления macOS";
-"notif.sound" = "Звуковое оповещение";
+"notif.sound" = "Звуки приложения";
+"notif.sound.preview" = "Прослушать";
+"notif.sound.success" = "Выполнено";
+"notif.sound.error" = "Ошибка";
+"notif.sound.alert" = "Предупреждение";
+"notif.sound.connected" = "Сервер подключён";
+"notif.sound.disconnected" = "Сервер отключён";
 "notif.quiet.title" = "Режим тишины";
 "notif.quiet.manual" = "Включить режим тишины сейчас";
 "notif.quiet.scheduled" = "Включать по расписанию";

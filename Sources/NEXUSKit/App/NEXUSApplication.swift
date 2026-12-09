@@ -52,6 +52,8 @@ public struct NEXUSApplication: App {
         let commands = CommandLibrary(connections: conns, admin: adminWorkspace, terminal: workspace)
         let scenarioLibrary = ScenarioLibrary(connections: conns, admin: adminWorkspace)
         let center = NotificationCenterStore()
+        center.playSound = { SoundPlayer.play($0) }
+        commands.onRunFinished = { [weak center] run in center?.commandFinished(run) }
         // Источники уведомлений.
         conns.onStateTransition = { [weak center] c, old, new in center?.connectionTransition(c, from: old, to: new) }
         filesWorkspace.onTransferFinished = { [weak center] item, conn in center?.transferFinished(item, serverName: conn.profile.name, serverID: conn.id) }
