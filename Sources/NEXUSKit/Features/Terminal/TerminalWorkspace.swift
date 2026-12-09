@@ -45,7 +45,7 @@ public final class TerminalWorkspace: ObservableObject {
     public convenience init(connections: ConnectionManager, themes: ThemeStore, store: JSONFileStore<Persisted>? = nil) {
         self.init(store: store,
                   hostProvider: { [weak connections] id in connections?.connection(for: id) },
-                  palette: { [weak themes] in (themes?.current ?? BuiltInThemes.graphite).terminalPalette })
+                  palette: { [weak themes] in (themes?.current ?? BuiltInThemes.standard).terminalPalette })
     }
 
     private func save() {

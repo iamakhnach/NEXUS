@@ -101,7 +101,7 @@ func runUnitChecks() async {
     await test("Темы: дублирование, правка, удаление, сохранение") {
         let url = tempURL("themes.json")
         let s = makeThemes(url)
-        check(s.current.id == BuiltInThemes.graphite.id)
+        check(s.current.id == BuiltInThemes.light.id)
         var copy = s.duplicate(BuiltInThemes.cyberpunk)
         check(!copy.isBuiltIn && s.selectedID == copy.id)
         copy.accent = "#112233"
@@ -109,7 +109,7 @@ func runUnitChecks() async {
         let reloaded = makeThemes(url)
         check(reloaded.current.accent == "#112233")
         reloaded.delete(id: copy.id)
-        check(reloaded.selectedID == BuiltInThemes.graphite.id && reloaded.custom.isEmpty)
+        check(reloaded.selectedID == BuiltInThemes.light.id && reloaded.custom.isEmpty)
     }
 
     await test("Темы: встроенные нельзя изменить или удалить") {

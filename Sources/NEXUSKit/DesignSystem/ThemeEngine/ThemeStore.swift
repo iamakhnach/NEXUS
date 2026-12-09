@@ -24,7 +24,7 @@ public final class ThemeStore: ObservableObject {
         let loaded = s.loadOrNil()
         // Битые пользовательские темы отбрасываем, чтобы они не ломали интерфейс.
         self.custom = (loaded?.custom ?? []).filter { (try? $0.validate()) != nil }
-        self.selectedID = loaded?.selectedID ?? BuiltInThemes.graphite.id
+        self.selectedID = loaded?.selectedID ?? BuiltInThemes.standard.id
         self.matrixRain = loaded?.matrixRain ?? true
     }
 
@@ -32,7 +32,7 @@ public final class ThemeStore: ObservableObject {
 
     private var resolved: (theme: Theme, palette: Palette) {
         if let c = cache { return c }
-        let t = all.first { $0.id == selectedID } ?? BuiltInThemes.graphite
+        let t = all.first { $0.id == selectedID } ?? BuiltInThemes.standard
         let c = (t, t.palette)
         cache = c
         return c
@@ -79,7 +79,7 @@ public final class ThemeStore: ObservableObject {
     public func delete(id: String) {
         guard custom.contains(where: { $0.id == id }) else { return }
         custom.removeAll { $0.id == id }
-        if selectedID == id { selectedID = BuiltInThemes.graphite.id }
+        if selectedID == id { selectedID = BuiltInThemes.standard.id }
         persist()
     }
 

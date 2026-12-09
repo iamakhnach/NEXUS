@@ -59,6 +59,9 @@ public enum BuiltInThemes {
         error: "#FF5C5C", warning: "#FFC24D", success: "#46D69A",
         chart: ["#4DA3FF", "#46D69A", "#FFC24D", "#FF5C5C", "#B48CFF", "#4DD8E8"])
 
+    /// Тема по умолчанию: пока пользователь не выбрал другую, а также после удаления выбранной.
+    public static let standard = light
+
     public static let all: [Theme] = [
         graphite, midnightBlue, emerald, purpleNight, cyberpunk, matrix, light, oled
     ]
