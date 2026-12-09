@@ -91,29 +91,38 @@ struct TerminalScreen: View {
 
     @ViewBuilder private func chip(_ tab: TerminalTabState) -> some View {
         let selected = current?.id == tab.id
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 1.5).fill(p.color(for: tab.colorTag)).frame(width: 3, height: 16)
-            TabStateDot(tab: tab)
-            if renaming == tab.id {
-                TextField("", text: $renameText, onCommit: { workspace.rename(tab.id, to: renameText); renaming = nil })
-                    .textFieldStyle(.plain).frame(width: 130)
-                    .onExitCommand { renaming = nil }
-            } else {
-                Text(verbatim: tab.title).lineLimit(1).frame(maxWidth: 170)
-                if tab.persistent { Image(systemName: "pin.fill").font(.caption2).foregroundColor(p.textSecondary).help(L10n.t("terminal.tmux.badge")) }
+        HStack(spacing: 2) {
+            // Нажатия и перетаскивание — только на названии: если вешать их на всю вкладку, они перехватывают крестик.
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 1.5).fill(p.color(for: tab.colorTag)).frame(width: 3, height: 16)
+                TabStateDot(tab: tab)
+                if renaming == tab.id {
+                    TextField("", text: $renameText, onCommit: { workspace.rename(tab.id, to: renameText); renaming = nil })
+                        .textFieldStyle(.plain).frame(width: 130)
+                        .onExitCommand { renaming = nil }
+                } else {
+                    Text(verbatim: tab.title).lineLimit(1).frame(maxWidth: 170)
+                    if tab.persistent { Image(systemName: "pin.fill").font(.caption2).foregroundColor(p.textSecondary).help(L10n.t("terminal.tmux.badge")) }
+                }
             }
-            Button { workspace.closeTab(tab.id) } label: { Image(systemName: "xmark").font(.caption2) }
-                .buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary).help(L10n.t("terminal.tab.close"))
+            .padding(.leading, 10).padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .onTapGesture { workspace.selectTab(tab.id) }
+            // Двойное нажатие распознаётся параллельно, чтобы выбор вкладки не ждал его.
+            .simultaneousGesture(TapGesture(count: 2).onEnded { renameText = tab.title; renaming = tab.id })
+            .onDrag { NSItemProvider(object: tab.id.uuidString as NSString) }
+
+            Button { workspace.closeTab(tab.id) } label: {
+                // Сам значок крошечный: нажимается вся область вокруг него.
+                Image(systemName: "xmark").font(.caption2).frame(width: 24, height: 26).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundColor(p.textSecondary).help(L10n.t("terminal.tab.close"))
+            .padding(.trailing, 2)
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
         .background(selected ? p.selection : p.card.opacity(0.5))
         .clipShape(RoundedRectangle(cornerRadius: 7))
         .overlay(RoundedRectangle(cornerRadius: 7).stroke(selected ? p.accent.opacity(0.6) : Color.clear, lineWidth: 1))
         .textSelection(.disabled)
-        .contentShape(Rectangle())
-        .onTapGesture { workspace.selectTab(tab.id) }
-        .onTapGesture(count: 2) { renameText = tab.title; renaming = tab.id }
-        .onDrag { NSItemProvider(object: tab.id.uuidString as NSString) }
         .onDrop(of: [.plainText], delegate: TabDropDelegate(target: tab.id, workspace: workspace))
         .contextMenu { tabMenu(tab) }
     }
