@@ -21,6 +21,8 @@ public struct MainWindowView: View {
                 Rectangle().fill(p.border).frame(height: 1)
                 StatusBarView()
             }
+            // Заголовок окна прозрачный: шапка занимает его место, а не стоит под ним.
+            .ignoresSafeArea(.container, edges: .top)
 
             if app.isPaletteVisible {
                 p.background.opacity(0.55)

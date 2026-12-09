@@ -61,7 +61,7 @@ struct TopBarView: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 44)
+        .frame(height: 40)
         .background(p.backgroundSecondary)
     }
 
