@@ -13,7 +13,7 @@ public struct CardView<Content: View>: View {
             .padding(14)
             .background(p.card)
             // Карточку отделяет от фона цвет; контур только слегка намечает край.
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border.opacity(0.4), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.border.opacity(0.7), lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }

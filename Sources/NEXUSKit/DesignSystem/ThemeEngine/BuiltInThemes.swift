@@ -4,8 +4,8 @@ import Foundation
 public enum BuiltInThemes {
     public static let graphite = Theme(
         id: "builtin.graphite", name: "Графитовая", isBuiltIn: true, isDark: true,
-        background: "#1C1D20", backgroundSecondary: "#25262A", card: "#2D2E33", border: "#3A3B41",
-        text: "#ECECEE", textSecondary: "#9A9BA2", accent: "#5B8DEF", selection: "#2F4470",
+        background: "#1E1F23", backgroundSecondary: "#232428", card: "#292A2F", border: "#34353B",
+        text: "#ECECEE", textSecondary: "#9A9BA2", accent: "#5B8DEF", selection: "#2C3B5C",
         error: "#F0605D", warning: "#E9B44C", success: "#4CC38A",
         chart: ["#5B8DEF", "#4CC38A", "#E9B44C", "#F0605D", "#A78BFA", "#38BDF8"])
 
@@ -47,8 +47,8 @@ public enum BuiltInThemes {
 
     public static let light = Theme(
         id: "builtin.light", name: "Светлая", isBuiltIn: true, isDark: false,
-        background: "#F5F6F8", backgroundSecondary: "#EBEDF1", card: "#FFFFFF", border: "#D8DBE2",
-        text: "#1B1D22", textSecondary: "#666B76", accent: "#2F6FED", selection: "#D6E4FF",
+        background: "#F9FAFB", backgroundSecondary: "#F3F4F6", card: "#FFFFFF", border: "#E3E5EA",
+        text: "#1B1D22", textSecondary: "#666B76", accent: "#2F6FED", selection: "#E1EBFF",
         error: "#D9363E", warning: "#B7791F", success: "#1E9E62",
         chart: ["#2F6FED", "#1E9E62", "#B7791F", "#D9363E", "#7C4DFF", "#0891B2"])
 
