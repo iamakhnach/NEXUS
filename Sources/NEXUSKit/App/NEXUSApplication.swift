@@ -53,6 +53,8 @@ public struct NEXUSApplication: App {
         let scenarioLibrary = ScenarioLibrary(connections: conns, admin: adminWorkspace)
         let center = NotificationCenterStore()
         center.playSound = { SoundPlayer.play($0) }
+        SoundPlayer.clicksAllowed = { [weak center] in MainActor.assumeIsolated { center?.clicksAllowed ?? false } }
+        SoundPlayer.watchSwitches()
         commands.onRunFinished = { [weak center] run in center?.commandFinished(run) }
         // Источники уведомлений.
         conns.onStateTransition = { [weak center] c, old, new in center?.connectionTransition(c, from: old, to: new) }
@@ -87,6 +89,7 @@ public struct NEXUSApplication: App {
     public var body: some Scene {
         WindowGroup(L10n.t("app.name")) {
             MainWindowView()
+                .buttonStyle(.clicking)
                 .environmentObject(appState)
                 .environmentObject(themes)
                 .environmentObject(servers)

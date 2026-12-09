@@ -278,7 +278,14 @@ func runAutomationChecks2() async {
         store.settings.quiet.manual = true
         store.chime(.success); store.post(.scenarioError, serverID: nil, serverName: "s", title: "t", body: "b")
         check(played.isEmpty, "режим тишины молчит")
-        store.settings.quiet.manual = false; store.settings.sound = false
+        store.settings.quiet.manual = false
+        check(store.clicksAllowed, "щелчки включены по умолчанию")
+        store.settings.clicks = false
+        check(!store.clicksAllowed, "щелчки выключаются отдельно")
+        store.settings.clicks = nil; store.settings.sound = false
+        check(!store.clicksAllowed, "общий выключатель глушит и щелчки")
+        let old = try JSONDecoder().decode(NotificationSettings.self, from: Data(String(decoding: JSONEncoder().encode(NotificationSettings()), as: UTF8.self).utf8))
+        check(old.clicks == nil, "настройки без поля читаются")
         store.chime(.success); store.post(.cpuHigh, serverID: nil, serverName: "s", title: "t", body: "b")
         check(played.isEmpty, "выключатель молчит")
     }

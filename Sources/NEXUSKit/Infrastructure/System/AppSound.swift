@@ -16,6 +16,8 @@ public enum AppSound: String, CaseIterable, Sendable {
     case connected
     /// Hush: сервер отключён.
     case disconnected
+    /// Wisp: нажатие кнопки или переключателя.
+    case tap
 
     struct Note {
         var hz: Double
@@ -47,12 +49,13 @@ public enum AppSound: String, CaseIterable, Sendable {
             Note(hz: 3639.1, ms: 264, gain: 0.0059, atk: 3)]
         case .connected: return [Note(hz: 392, ms: 360, gain: 0.051, cut: 560, atk: 90)]
         case .disconnected: return [Note(hz: 330, to: 247, ms: 88, gain: 0.03, cut: 720, atk: 8)]
+        case .tap: return [Note(hz: 660, to: 720, ms: 38, gain: 0.028, atk: 4)]
         }
     }
 
     static let sampleRate = 44_100.0
     /// Усиление относительно оригинала, рассчитанного на тихое проигрывание в браузере.
-    private static let master = 3.0
+    private static let master = 6.0
 
     /// Отсчёты −1…1, моно.
     public func samples() -> [Float] {
@@ -131,6 +134,13 @@ public enum AppSound: String, CaseIterable, Sendable {
 @MainActor
 public enum SoundPlayer {
     private static var cache: [AppSound: NSSound] = [:]
+    static var monitor: Any?
+    /// Можно ли щёлкать сейчас; приложение подставляет проверку настроек.
+    public static var clicksAllowed: () -> Bool = { false }
+
+    public static func click() {
+        if clicksAllowed() { play(.tap) }
+    }
 
     public static func play(_ sound: AppSound) {
         guard let s = cache[sound] ?? NSSound(data: sound.wav()) else { return }

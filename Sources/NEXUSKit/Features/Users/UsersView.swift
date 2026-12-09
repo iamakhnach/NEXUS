@@ -79,10 +79,10 @@ struct UsersScreen: View {
             if store.loading || store.busy { ProgressView().controlSize(.small) }
             if let l = store.listing, !l.statusKnown {
                 Button { store.loadStatus() } label: { Label(L10n.t("users.status.load"), systemImage: "lock.open") }
-                    .buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("users.status.help"))
+                    .buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("users.status.help"))
             }
             Button { showCreate = true } label: { Label(L10n.t("users.create"), systemImage: "person.badge.plus") }
-            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled)
+            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(p.backgroundSecondary)
     }
@@ -148,7 +148,7 @@ struct UsersScreen: View {
                 HStack {
                     Text(verbatim: u.name).font(.title3.weight(.semibold))
                     Spacer()
-                    Button { store.selection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled)
+                    Button { store.selection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
                 }
                 if !u.comment.isEmpty { Text(verbatim: u.comment).foregroundColor(p.textSecondary) }
                 field(L10n.t("users.field.uid"), "\(u.uid) / \(u.gid)")

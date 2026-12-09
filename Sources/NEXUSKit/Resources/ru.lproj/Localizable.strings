@@ -1259,6 +1259,8 @@
 "notif.system" = "Системные уведомления macOS";
 "notif.sound" = "Звуки приложения";
 "notif.sound.preview" = "Прослушать";
+"notif.sound.clicks" = "Щелчки при нажатиях";
+"notif.sound.tap" = "Нажатие";
 "notif.sound.success" = "Выполнено";
 "notif.sound.error" = "Ошибка";
 "notif.sound.alert" = "Предупреждение";

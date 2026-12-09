@@ -69,8 +69,8 @@ struct AutomationScreen: View {
                                     Text(verbatim: "\(r.serverName) · \(L10n.t("auto.step.of", r.logs.count))").font(.caption).foregroundColor(p.textSecondary)
                                 }
                                 Spacer()
-                                Button { logRun = r } label: { Image(systemName: "text.alignleft") }.buttonStyle(.borderless).textSelection(.disabled)
-                                Button { library.cancel(r.id) } label: { Image(systemName: "stop.circle") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("auto.cancel"))
+                                Button { logRun = r } label: { Image(systemName: "text.alignleft") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
+                                Button { library.cancel(r.id) } label: { Image(systemName: "stop.circle") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("auto.cancel"))
                             }
                         }
                     }
@@ -105,7 +105,7 @@ struct AutomationScreen: View {
                 HStack {
                     Text(verbatim: s.name).font(.title2.weight(.bold))
                     Spacer()
-                    Button { runRequest = s } label: { Label(L10n.t("auto.run"), systemImage: "play.fill") }.buttonStyle(.borderedProminent)
+                    Button { runRequest = s } label: { Label(L10n.t("auto.run"), systemImage: "play.fill") }.buttonStyle(.clickingProminent)
                     Button { editing = s } label: { Label(L10n.t("auto.edit"), systemImage: "pencil") }
                     Button { if let d = library.duplicate(s.id) { selection = d.id } } label: { Image(systemName: "doc.on.doc") }.help(L10n.t("cmd.duplicate"))
                     Button(role: .destructive) { deleteScenario = s } label: { Image(systemName: "trash") }
@@ -126,7 +126,7 @@ struct AutomationScreen: View {
                             if let e = r.end { Text(verbatim: Fmt.duration(e.timeIntervalSince(r.start))).font(.caption).foregroundColor(p.textSecondary) }
                             Text(L10n.t("auto.status.\(r.status.rawValue)")).font(.caption).foregroundColor(color(r.status))
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).textSelection(.disabled)
+                    }.buttonStyle(.clickingPlain).textSelection(.disabled)
                 }
             }.padding(18)
         }
@@ -349,8 +349,8 @@ struct ScenarioEditorSheet: View {
                         ForEach(Array(draft.steps.enumerated()), id: \.element.id) { i, s in
                             HStack(spacing: 6) {
                                 VStack(spacing: 0) {
-                                    Button { move(i, -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(.borderless).textSelection(.disabled).disabled(i == 0)
-                                    Button { move(i, 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(.borderless).textSelection(.disabled).disabled(i == draft.steps.count - 1)
+                                    Button { move(i, -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(.clickingBorderless).textSelection(.disabled).disabled(i == 0)
+                                    Button { move(i, 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(.clickingBorderless).textSelection(.disabled).disabled(i == draft.steps.count - 1)
                                 }
                                 Button { stepIndex = i } label: {
                                     HStack {
@@ -363,8 +363,8 @@ struct ScenarioEditorSheet: View {
                                         if let e = s.validationError { Image(systemName: "exclamationmark.triangle.fill").foregroundColor(p.warning).help(e) }
                                     }
                                     .padding(8).background(stepIndex == i ? p.selection : p.card).clipShape(RoundedRectangle(cornerRadius: 6))
-                                }.buttonStyle(.plain).textSelection(.disabled)
-                                Button { draft.steps.remove(at: i); stepIndex = nil } label: { Image(systemName: "trash") }.buttonStyle(.borderless).textSelection(.disabled)
+                                }.buttonStyle(.clickingPlain).textSelection(.disabled)
+                                Button { draft.steps.remove(at: i); stepIndex = nil } label: { Image(systemName: "trash") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
                             }
                         }
                     }

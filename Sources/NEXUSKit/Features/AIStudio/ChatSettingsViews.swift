@@ -50,11 +50,11 @@ struct ChatSettingsSheet: View {
                                 Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption2).foregroundColor(p.textSecondary).frame(width: 10)
                                 Text(title).font(.callout.weight(.semibold))
                             }.contentShape(Rectangle())
-                        }.buttonStyle(.plain).textSelection(.disabled)
+                        }.buttonStyle(.clickingPlain).textSelection(.disabled)
                     } else { Text(title).font(.callout.weight(.semibold)) }
                     if let hint { Image(systemName: "info.circle").font(.caption).foregroundColor(p.textSecondary).help(hint).accessibilityLabel(hint) }
                     Spacer()
-                    if let reset { Button(L10n.t("ai.chat.settings.reset")) { reset() }.buttonStyle(.borderless).textSelection(.disabled).font(.caption) }
+                    if let reset { Button(L10n.t("ai.chat.settings.reset")) { reset() }.buttonStyle(.clickingBorderless).textSelection(.disabled).font(.caption) }
                 }
                 if open { content() }
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -112,9 +112,9 @@ struct ChatSettingsSheet: View {
             Text(verbatim: title).font(.callout).foregroundColor(on ? p.text : p.textSecondary)
             Text(tag).font(.system(size: 10)).padding(.horizontal, 5).padding(.vertical, 1).background(p.border.opacity(0.4)).clipShape(Capsule()).foregroundColor(p.textSecondary)
             Spacer()
-            if let up { Button(action: up) { Image(systemName: "arrow.up") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.up")) }
-            if let down { Button(action: down) { Image(systemName: "arrow.down") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.down")) }
-            if let remove { Button(action: remove) { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.detach")) }
+            if let up { Button(action: up) { Image(systemName: "arrow.up") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.up")) }
+            if let down { Button(action: down) { Image(systemName: "arrow.down") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.down")) }
+            if let remove { Button(action: remove) { Image(systemName: "xmark") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.doc.detach")) }
         }
     }
 
@@ -272,7 +272,7 @@ struct ChatSettingsSheet: View {
                         Toggle(L10n.t("ai.chat.summary.enabled"), isOn: Binding(get: { s.enabled }, set: { var n = s; n.enabled = $0; chat.saveSummary(n) })).toggleStyle(.checkbox)
                         Text(L10n.t("ai.chat.summary.covers", coveredCount(s))).font(.caption).foregroundColor(p.textSecondary)
                         Spacer()
-                        Button(role: .destructive) { chat.deleteSummary(s.id) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).textSelection(.disabled)
+                        Button(role: .destructive) { chat.deleteSummary(s.id) } label: { Image(systemName: "trash") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
                     }
                     TextEditor(text: Binding(get: { s.text }, set: { var n = s; n.text = $0; chat.saveSummary(n) })).font(.system(size: 12)).frame(height: 90)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(p.border))

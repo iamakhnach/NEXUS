@@ -34,7 +34,7 @@ struct AIInstancesTab: View {
                 Spacer(minLength: 0)
                 if pane == .instances { newButton }
             }
-            if let n = controller.notice { HStack { Text(verbatim: n).font(.callout); Spacer(); Button { controller.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).textSelection(.disabled) }
+            if let n = controller.notice { HStack { Text(verbatim: n).font(.callout); Spacer(); Button { controller.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.clickingPlain).textSelection(.disabled) }
                 .padding(8).background(p.warning.opacity(0.18)).clipShape(RoundedRectangle(cornerRadius: 8)) }
             if let c = controller.connectionIssue, connection.state == .connected { Label(c, systemImage: "wifi.exclamationmark").font(.caption).foregroundColor(p.warning) }
             switch pane {
@@ -70,7 +70,7 @@ struct AIInstancesTab: View {
     private var missingPrerequisites: Bool { studio.registry.artifacts.isEmpty || studio.registry.runtimes.isEmpty || studio.registry.configs.isEmpty }
 
     private var newButton: some View {
-        Button { editorArtifact = nil; showEditor = true } label: { Label(L10n.t("ai.studio.instances.new"), systemImage: "plus") }.buttonStyle(.borderedProminent)
+        Button { editorArtifact = nil; showEditor = true } label: { Label(L10n.t("ai.studio.instances.new"), systemImage: "plus") }.buttonStyle(.clickingProminent)
             .disabled(missingPrerequisites)
     }
 
@@ -105,7 +105,7 @@ struct AIInstancesTab: View {
                     badge(info.status)
                     if let op = info.operation { ProgressView().controlSize(.small); Text(L10n.t("ai.studio.op.\(op)")).font(.caption).foregroundColor(p.textSecondary) }
                     Spacer()
-                    Button { Task { await controller.start(inst.id) } } label: { Label(L10n.t("ai.start"), systemImage: "play.fill") }.buttonStyle(.borderedProminent)
+                    Button { Task { await controller.start(inst.id) } } label: { Label(L10n.t("ai.start"), systemImage: "play.fill") }.buttonStyle(.clickingProminent)
                         .disabled(busy || running || connection.state != .connected)
                     Button { confirmStop = inst.id } label: { Label(L10n.t("ai.stop"), systemImage: "stop.fill") }.disabled(busy || !isRunningLike(info.status))
                     Button { confirmRestart = inst.id } label: { Image(systemName: "arrow.clockwise") }.help(L10n.t("ai.restart")).disabled(busy || !running)

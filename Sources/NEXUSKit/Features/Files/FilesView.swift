@@ -53,7 +53,7 @@ struct FilesScreen: View {
                 if let n = store.notice {
                     HStack(spacing: 8) {
                         Text(n).lineLimit(3)
-                        Button { store.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).textSelection(.disabled)
+                        Button { store.notice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.clickingPlain).textSelection(.disabled)
                     }
                     .font(.callout).padding(.horizontal, 12).padding(.vertical, 6)
                     .background(p.warning).foregroundColor(p.background).clipShape(Capsule()).padding(12)
@@ -110,7 +110,7 @@ struct FilesScreen: View {
                     .onChange(of: searchText) { v in store.filter = v; if v.isEmpty { store.clearSearch() } }
                 if store.searching { ProgressView().controlSize(.small) }
                 if store.searchResults != nil || !searchText.isEmpty {
-                    Button { searchText = ""; store.filter = ""; store.clearSearch() } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary)
+                    Button { searchText = ""; store.filter = ""; store.clearSearch() } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.clickingPlain).textSelection(.disabled).foregroundColor(p.textSecondary)
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -119,7 +119,7 @@ struct FilesScreen: View {
             tbButton("square.and.arrow.up", L10n.t("files.upload"), enabled: store.searchResults == nil) { store.uploadWithPanel() }
             tbButton("square.and.arrow.down", L10n.t("files.download"), enabled: !store.selection.isEmpty) { store.downloadWithPanel(store.selectedEntries) }
             Toggle(isOn: $store.showHidden) { Image(systemName: store.showHidden ? "eye" : "eye.slash") }
-                .toggleStyle(.button).help(L10n.t("files.hidden")).buttonStyle(.borderless).textSelection(.disabled)
+                .toggleStyle(.button).help(L10n.t("files.hidden")).buttonStyle(.clickingBorderless).textSelection(.disabled)
             if let b = store.busy { ProgressView().controlSize(.small); Text(b).font(.caption).foregroundColor(p.textSecondary).lineLimit(1) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -128,7 +128,7 @@ struct FilesScreen: View {
 
     private func tbButton(_ icon: String, _ help: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: icon).frame(width: 22, height: 22) }
-            .buttonStyle(.borderless).textSelection(.disabled).help(help).disabled(!enabled)
+            .buttonStyle(.clickingBorderless).textSelection(.disabled).help(help).disabled(!enabled)
     }
 
     private var addressBar: some View {
@@ -147,14 +147,14 @@ struct FilesScreen: View {
                             let parts = breadcrumbs
                             ForEach(Array(parts.enumerated()), id: \.offset) { i, c in
                                 if i > 0 { Image(systemName: "chevron.right").font(.system(size: 9)).foregroundColor(p.textSecondary) }
-                                Button(c.name) { store.navigate(to: c.path) }.buttonStyle(.plain).textSelection(.disabled)
+                                Button(c.name) { store.navigate(to: c.path) }.buttonStyle(.clickingPlain).textSelection(.disabled)
                                     .foregroundColor(i == parts.count - 1 ? p.text : p.accent)
                             }
                         }
                     }
                     Spacer(minLength: 0)
                     Button { addressText = store.path; editingAddress = true } label: { Image(systemName: "pencil") }
-                        .buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("files.path.edit"))
+                        .buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("files.path.edit"))
                 }
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(p.card).clipShape(RoundedRectangle(cornerRadius: 6))
@@ -213,7 +213,7 @@ struct FilesScreen: View {
                 Text(title)
                 if store.sortKey == key { Image(systemName: store.sortAscending ? "chevron.up" : "chevron.down").font(.system(size: 8)) }
             }
-        }.buttonStyle(.plain).textSelection(.disabled)
+        }.buttonStyle(.clickingPlain).textSelection(.disabled)
     }
 
     private var list: some View {
@@ -394,10 +394,10 @@ struct TransfersPanel: View {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 9))
                         Text(L10n.t("files.transfers.title", queue.activeCount)).font(.caption.weight(.semibold))
                     }
-                }.buttonStyle(.plain).textSelection(.disabled)
+                }.buttonStyle(.clickingPlain).textSelection(.disabled)
                 Spacer()
                 Button(L10n.t("files.transfers.clear")) { queue.clearFinished() }
-                    .buttonStyle(.borderless).textSelection(.disabled).font(.caption)
+                    .buttonStyle(.clickingBorderless).textSelection(.disabled).font(.caption)
                     .disabled(!queue.items.contains { $0.state.isFinished })
             }
             .padding(.horizontal, 12).padding(.vertical, 5).background(p.backgroundSecondary)
@@ -437,9 +437,9 @@ struct TransferRow: View {
             Spacer()
             switch item.state {
             case .queued, .running:
-                Button { queue.cancel(item) } label: { Image(systemName: "xmark.circle") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("files.transfers.cancel"))
+                Button { queue.cancel(item) } label: { Image(systemName: "xmark.circle") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("files.transfers.cancel"))
             case .failed, .cancelled:
-                Button { queue.retry(item) } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("files.transfers.retry"))
+                Button { queue.retry(item) } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("files.transfers.retry"))
             case .done: EmptyView()
             }
         }

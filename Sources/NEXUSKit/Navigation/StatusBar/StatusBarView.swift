@@ -19,7 +19,7 @@ struct StatusBarView: View {
                 Button { showDetails.toggle() } label: {
                     ConnectionSummary(connection: conn, prefix: L10n.t("status.ssh"))
                 }
-                .buttonStyle(.plain).textSelection(.disabled)
+                .buttonStyle(.clickingPlain).textSelection(.disabled)
                 .help(L10n.t("status.details"))
                 .popover(isPresented: $showDetails) {
                     ConnectionDetailsView(connection: conn).environmentObject(themes).textSelection(.enabled)

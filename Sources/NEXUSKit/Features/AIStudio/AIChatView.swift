@@ -101,7 +101,7 @@ public struct AIChatView: View {
             Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 34)).foregroundColor(p.textSecondary)
             Text(L10n.t("ai.chat.empty.title")).font(.headline)
             Text(hub.endpoints().isEmpty ? L10n.t("ai.chat.empty.noEndpoints") : L10n.t("ai.chat.empty.hint")).font(.callout).foregroundColor(p.textSecondary).multilineTextAlignment(.center).frame(maxWidth: 380)
-            Button { newConversation() } label: { Label(L10n.t("ai.chat.new"), systemImage: "square.and.pencil") }.buttonStyle(.borderedProminent)
+            Button { newConversation() } label: { Label(L10n.t("ai.chat.new"), systemImage: "square.and.pencil") }.buttonStyle(.clickingProminent)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -119,10 +119,10 @@ public struct AIChatView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if chat.branchLeaves().count > 1 {
-                Button { showBranches = true } label: { Image(systemName: "arrow.triangle.branch") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.branches.help"))
+                Button { showBranches = true } label: { Image(systemName: "arrow.triangle.branch") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.branches.help"))
                     .popover(isPresented: $showBranches) { BranchesView(chat: chat).environmentObject(themes) }
             }
-            Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.params"))
+            Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.params"))
             // Редкие действия — в меню. «Состав запроса» есть под полем ввода.
             Menu {
                 Toggle(L10n.t("ai.chat.global.autoScroll"), isOn: Binding(get: { g.autoScroll }, set: { settings.settings.chat.autoScroll = $0 }))
@@ -224,7 +224,7 @@ public struct AIChatView: View {
                 if !compact { Text(ChatConnectionBadge.title(cn)).font(.caption).foregroundColor(p.textSecondary).lineLimit(1) }
             }
         }
-        .buttonStyle(.plain).textSelection(.disabled)
+        .buttonStyle(.clickingPlain).textSelection(.disabled)
         .help([ChatConnectionBadge.title(cn), cn.detail, cn.checkedAt.map { L10n.t("ai.chat.connection.last", Fmt.dateTime($0)) }, cn.modelCount.map { L10n.t("ai.chat.connection.models", $0) }, L10n.t("ai.chat.connection.check")].compactMap { $0 }.joined(separator: "\n"))
     }
 

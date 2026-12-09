@@ -29,7 +29,7 @@ struct AIProcessesTab: View {
                         headerRow
                         Divider()
                         ForEach(store.processes) { row in
-                            Button { selected = row.pid; Task { await store.loadThreads(pid: row.pid) } } label: { line(row) }.buttonStyle(.plain).textSelection(.disabled)
+                            Button { selected = row.pid; Task { await store.loadThreads(pid: row.pid) } } label: { line(row) }.buttonStyle(.clickingPlain).textSelection(.disabled)
                                 .background(selected == row.pid ? p.accent.opacity(0.15) : Color.clear)
                             Divider().opacity(0.4)
                         }
@@ -172,7 +172,7 @@ struct AIAPITab: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(p.border))
                 HStack {
                     Button { Task { await store.runGenerationTest(prompt: prompt, maxTokens: maxTokens) } } label: { Label(L10n.t("ai.test.run"), systemImage: "play.fill") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.clickingProminent)
                         .disabled(store.heavyBusy != nil || store.benchRunning || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.state != .running)
                     if store.state != .running { Text(L10n.t("ai.test.needRunning")).font(.caption).foregroundColor(p.textSecondary) }
                 }
@@ -260,7 +260,7 @@ struct AIBenchTab: View {
                 HStack {
                     TextField(L10n.t("ai.bench.note"), text: $note).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
                     Button { Task { _ = await store.runBenchmark(promptTokens: promptTokens, generateTokens: genTokens, note: note); note = "" } } label: { Label(L10n.t("ai.bench.run"), systemImage: "speedometer") }
-                        .buttonStyle(.borderedProminent).disabled(store.isBusy || store.heavyBusy != nil || store.state != .running)
+                        .buttonStyle(.clickingProminent).disabled(store.isBusy || store.heavyBusy != nil || store.state != .running)
                     if store.benchRunning { Button(L10n.t("ai.bench.cancel")) { store.cancelBenchmark() } }
                 }
                 if store.state != .running { Text(L10n.t("ai.bench.needRunning")).font(.caption).foregroundColor(p.textSecondary) }
@@ -327,7 +327,7 @@ struct AIBenchTab: View {
         let sel = selection.contains(b.id)
         return VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Button { if sel { selection.remove(b.id) } else { selection.insert(b.id) } } label: { Image(systemName: sel ? "checkmark.square.fill" : "square") }.buttonStyle(.plain).textSelection(.disabled)
+                Button { if sel { selection.remove(b.id) } else { selection.insert(b.id) } } label: { Image(systemName: sel ? "checkmark.square.fill" : "square") }.buttonStyle(.clickingPlain).textSelection(.disabled)
                 Text(verbatim: Fmt.dateTime(b.date)).font(.callout.weight(.medium))
                 if !b.note.isEmpty { Text(verbatim: b.note).font(.caption).foregroundColor(p.textSecondary) }
                 Spacer()

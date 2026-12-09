@@ -25,19 +25,19 @@ struct ChatInputArea: View {
             if !chat.draftAttachments.isEmpty { attachmentsRow }
             HStack(alignment: .bottom, spacing: 10) {
                 HStack(spacing: 10) {
-                    Button { pickFiles() } label: { Image(systemName: "paperclip") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.attach.hint"))
+                    Button { pickFiles() } label: { Image(systemName: "paperclip") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.attach.hint"))
                     templatesMenu
                     searchMenu
-                    Button { showCompare = true } label: { Image(systemName: "rectangle.split.2x1") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.compare.help"))
+                    Button { showCompare = true } label: { Image(systemName: "rectangle.split.2x1") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.compare.help"))
                 }.frame(height: 28).padding(.bottom, 2)
                 ChatInputField(text: $chat.draft.text, enterSends: settings.settings.enterSends, sendKey: chat.global.hotkey(.send), newlineKey: chat.global.hotkey(.newline), textColor: NSColor(p.text)) { if !busy && !empty { chat.sendDraft() } }
                     .frame(height: CGFloat(lines) * 19 + 14)
                     .padding(.horizontal, 8).background(p.card).clipShape(RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(p.border))
                     .overlay(alignment: .topLeading) { if chat.draft.text.isEmpty { Text(L10n.t("ai.chat.placeholder")).font(.system(size: 14)).foregroundColor(p.textSecondary).padding(.leading, 14).padding(.top, 7).allowsHitTesting(false) } }
                 if busy {
-                    Button { chat.stop() } label: { Image(systemName: "stop.fill").frame(width: 28, height: 28) }.buttonStyle(.borderedProminent).tint(p.error).help(L10n.t("ai.chat.stop"))
+                    Button { chat.stop() } label: { Image(systemName: "stop.fill").frame(width: 28, height: 28) }.buttonStyle(.clickingProminent).tint(p.error).help(L10n.t("ai.chat.stop"))
                 } else {
-                    Button { chat.sendDraft() } label: { Image(systemName: "arrow.up").frame(width: 28, height: 28) }.buttonStyle(.borderedProminent).disabled(empty).help(L10n.t("ai.chat.send"))
+                    Button { chat.sendDraft() } label: { Image(systemName: "arrow.up").frame(width: 28, height: 28) }.buttonStyle(.clickingProminent).disabled(empty).help(L10n.t("ai.chat.send"))
                 }
             }
             if chat.isSearching { HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L10n.t("ai.search.searching")).font(.caption).foregroundColor(p.textSecondary); Spacer() } }
@@ -47,7 +47,7 @@ struct ChatInputArea: View {
                 Spacer()
                 contextIndicator
                 if chat.global.confirmSend { Label(L10n.t("ai.chat.confirm.on"), systemImage: "checkmark.shield").font(.system(size: 10.5)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.confirm.help")) }
-                Button { showPreview = true } label: { Label(L10n.t("ai.chat.preview.button"), systemImage: "doc.text.magnifyingglass").font(.system(size: 10.5)) }.buttonStyle(.borderless).textSelection(.disabled)
+                Button { showPreview = true } label: { Label(L10n.t("ai.chat.preview.button"), systemImage: "doc.text.magnifyingglass").font(.system(size: 10.5)) }.buttonStyle(.clickingBorderless).textSelection(.disabled)
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 10).frame(maxWidth: 900).frame(maxWidth: .infinity)
@@ -121,7 +121,7 @@ struct ChatInputArea: View {
                             Text(verbatim: a.unsupportedReason ?? (Fmt.bytes(UInt64(a.sizeBytes)) + (a.truncated ? " · " + L10n.t("ai.chat.attach.truncated") : ""))).font(.system(size: 10)).foregroundColor(a.unsupportedReason != nil ? p.warning : p.textSecondary).lineLimit(1)
                         }
                         if a.text != nil { Toggle("", isOn: Binding(get: { a.included }, set: { chat.setAttachmentIncluded(a.id, $0) })).labelsHidden().toggleStyle(.switch).controlSize(.mini).help(L10n.t("ai.chat.attach.include")) }
-                        Button { chat.deleteAttachment(a.id) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.attach.remove"))
+                        Button { chat.deleteAttachment(a.id) } label: { Image(systemName: "xmark") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.attach.remove"))
                     }
                     .padding(.horizontal, 8).padding(.vertical, 4).background(p.card).clipShape(RoundedRectangle(cornerRadius: 8))
                     .help(a.unsupportedReason ?? a.name)
@@ -169,10 +169,10 @@ struct ChatInputArea: View {
                 HStack(alignment: .top, spacing: 8) {
                     Button { chat.reveal(q.messageID) } label: {
                         Text(verbatim: q.text).font(.system(size: 12)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    }.buttonStyle(.plain).textSelection(.disabled).help(L10n.t("ai.chat.quote.jump"))
+                    }.buttonStyle(.clickingPlain).textSelection(.disabled).help(L10n.t("ai.chat.quote.jump"))
                     TextField(L10n.t("ai.chat.quote.commentField"), text: Binding(get: { chat.draft.quotes.first { $0.id == q.id }?.comment ?? "" }, set: { chat.setQuoteComment(q.id, $0) }))
                         .textFieldStyle(.roundedBorder).font(.system(size: 12)).frame(width: 220)
-                    Button { chat.removeQuote(q.id) } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless).textSelection(.disabled).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.quote.remove"))
+                    Button { chat.removeQuote(q.id) } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.clickingBorderless).textSelection(.disabled).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.quote.remove"))
                 }
                 .padding(6).background(p.card).clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .leading) { Rectangle().fill(p.accent).frame(width: 3).clipShape(RoundedRectangle(cornerRadius: 2)) }
@@ -212,7 +212,7 @@ struct SendConfirmationSheet: View {
             HStack {
                 Button(L10n.t("ai.chat.confirm.back")) { chat.cancelPending() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(L10n.t("ai.chat.confirm.send")) { chat.confirmPending() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                Button(L10n.t("ai.chat.confirm.send")) { chat.confirmPending() }.keyboardShortcut(.defaultAction).buttonStyle(.clickingProminent)
             }
         }
         .padding(18).frame(width: 520)
@@ -351,7 +351,7 @@ struct TemplateFillSheet: View {
             HStack {
                 Button(L10n.t("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(L10n.t("ai.chat.template.insert")) { chat.insertTemplate(template, values: values); dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                Button(L10n.t("ai.chat.template.insert")) { chat.insertTemplate(template, values: values); dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(.clickingProminent)
             }
         }.padding(18).frame(width: 460)
     }

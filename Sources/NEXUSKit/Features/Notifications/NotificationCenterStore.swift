@@ -82,6 +82,8 @@ public final class NotificationCenterStore: ObservableObject {
         playSound(sound)
     }
 
+    public var clicksAllowed: Bool { settings.sound && settings.clicks != false && !settings.quiet.isActive(at: now()) }
+
     public static func sound(for kind: NotificationKind) -> AppSound {
         switch kind {
         case .serverDisconnected: return .disconnected

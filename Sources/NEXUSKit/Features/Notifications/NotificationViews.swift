@@ -41,7 +41,7 @@ struct NotificationsPopover: View {
                 Button(L10n.t("notif.clear")) { store.clear() }.disabled(store.log.isEmpty)
                 Spacer()
                 Button(L10n.t("notif.settings")) { app.selectedSection = .settings }
-            }.buttonStyle(.borderless).textSelection(.disabled).font(.caption)
+            }.buttonStyle(.clickingBorderless).textSelection(.disabled).font(.caption)
         }
         .padding(14).frame(width: 380).background(p.card)
         .onDisappear { store.markAllRead() }
@@ -76,6 +76,8 @@ struct NotificationSettingsView: View {
                         }
                     }.fixedSize()
                 }
+                Toggle(L10n.t("notif.sound.clicks"), isOn: Binding(get: { store.settings.clicks != false }, set: { store.settings.clicks = $0 }))
+                    .disabled(!store.settings.sound)
                 Text(L10n.t("notif.quiet.title")).font(.headline).padding(.top, 6)
                 Toggle(L10n.t("notif.quiet.manual"), isOn: $store.settings.quiet.manual)
                 Toggle(L10n.t("notif.quiet.scheduled"), isOn: $store.settings.quiet.scheduled)
@@ -137,7 +139,7 @@ struct NotificationSettingsView: View {
                             Text(verbatim: L10n.t("notif.threshold", Int(rule.threshold), k.thresholdUnit)).font(.caption)
                             Image(systemName: expanded.contains(k) ? "chevron.down" : "chevron.right").font(.caption2)
                         }.foregroundColor(p.textSecondary).contentShape(Rectangle())
-                    }.buttonStyle(.plain).textSelection(.disabled)
+                    }.buttonStyle(.clickingPlain).textSelection(.disabled)
                 }
             }
             if k.hasThreshold && rule.enabled && expanded.contains(k) {

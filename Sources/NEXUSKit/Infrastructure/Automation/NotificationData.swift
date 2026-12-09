@@ -84,6 +84,8 @@ public struct NotificationSettings: Codable, Equatable, Sendable {
     /// nil — для всех серверов.
     public var serverIDs: [UUID]?
     public var sound: Bool
+    /// Щелчки при нажатиях; nil (настройки прежних версий) — включены.
+    public var clicks: Bool?
     public var systemNotifications: Bool
     public var quiet: QuietMode
 

@@ -40,7 +40,7 @@ struct NoticeBanner: View {
         if let n = text {
             HStack(spacing: 8) {
                 Text(n).lineLimit(3)
-                Button { text = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).textSelection(.disabled)
+                Button { text = nil } label: { Image(systemName: "xmark") }.buttonStyle(.clickingPlain).textSelection(.disabled)
             }
             .font(.callout).padding(.horizontal, 12).padding(.vertical, 6)
             .background(palette.warning).foregroundColor(palette.background).clipShape(Capsule()).padding(12)
@@ -120,7 +120,7 @@ struct ProcessesScreen: View {
             HStack(spacing: 4) {
                 Image(systemName: "magnifyingglass").foregroundColor(p.textSecondary)
                 TextField(L10n.t("proc.search"), text: $store.filter).textFieldStyle(.plain).frame(width: 180)
-                if !store.filter.isEmpty { Button { store.filter = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary) }
+                if !store.filter.isEmpty { Button { store.filter = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.clickingPlain).textSelection(.disabled).foregroundColor(p.textSecondary) }
             }
             .padding(.horizontal, 8).padding(.vertical, 4).background(p.card).clipShape(RoundedRectangle(cornerRadius: 6))
             Picker(L10n.t("proc.user"), selection: $store.userFilter) {
@@ -136,8 +136,8 @@ struct ProcessesScreen: View {
                 ForEach(ProcessesStore.intervals, id: \.self) { Text(verbatim: "\(Int($0)) \(L10n.t("unit.sec"))").tag($0) }
             }.frame(width: 150)
             Toggle(isOn: $store.paused) { Image(systemName: store.paused ? "play.fill" : "pause.fill") }
-                .toggleStyle(.button).buttonStyle(.borderless).textSelection(.disabled).help(L10n.t(store.paused ? "proc.resume" : "proc.pause"))
-            Button { Task { await store.refreshOnce() } } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("proc.refresh"))
+                .toggleStyle(.button).buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t(store.paused ? "proc.resume" : "proc.pause"))
+            Button { Task { await store.refreshOnce() } } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("proc.refresh"))
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(p.backgroundSecondary)
     }
@@ -179,7 +179,7 @@ struct ProcessesScreen: View {
                 Text(title)
                 if store.sort == key { Image(systemName: store.ascending ? "chevron.up" : "chevron.down").font(.system(size: 8)) }
             }
-        }.buttonStyle(.plain).textSelection(.disabled)
+        }.buttonStyle(.clickingPlain).textSelection(.disabled)
     }
 
     @ViewBuilder private func actions(_ row: ProcessRow) -> some View {
@@ -199,7 +199,7 @@ struct ProcessesScreen: View {
                 HStack {
                     Text(verbatim: row.name).font(.title3.weight(.semibold)).lineLimit(2)
                     Spacer()
-                    Button { store.selection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled)
+                    Button { store.selection = nil } label: { Image(systemName: "xmark") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
                 }
                 Text(L10n.t("proc.pidLine", row.pid, row.ppid)).font(.callout).foregroundColor(p.textSecondary)
                 if let d = store.details, d.pid == row.pid {

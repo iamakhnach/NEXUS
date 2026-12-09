@@ -128,7 +128,7 @@ struct HotkeyRecorder: View {
 
     var body: some View {
         Button { recording ? stop() : start() } label: { Text(recording ? L10n.t("ai.chat.hotkey.press") : hotkey.display).font(.system(.callout, design: .monospaced)).frame(minWidth: 130) }
-            .buttonStyle(.bordered)
+            .buttonStyle(.clickingBordered)
             .onDisappear { stop() }
     }
 

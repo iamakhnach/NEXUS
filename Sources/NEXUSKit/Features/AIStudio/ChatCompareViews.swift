@@ -104,7 +104,7 @@ struct CompareSheet: View {
                 Text(L10n.t("ai.chat.compare.picked", picked.count)).font(.caption).foregroundColor(p.textSecondary)
                 Spacer()
                 Button(L10n.t("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(L10n.t("ai.chat.compare.send")) { chat.sendCompare(chat.draft.text, models: Array(picked)); dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(picked.count < 2 || (chat.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && chat.draft.quotes.isEmpty))
+                Button(L10n.t("ai.chat.compare.send")) { chat.sendCompare(chat.draft.text, models: Array(picked)); dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(.clickingProminent).disabled(picked.count < 2 || (chat.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && chat.draft.quotes.isEmpty))
             }
         }.padding(18).frame(width: 460)
     }
@@ -131,7 +131,7 @@ struct BranchesView: View {
                                 HStack { Text(L10n.t("ai.chat.export.branch", i + 1)).font(.caption.weight(.semibold)); Text(L10n.t("ai.chat.branches.size", path.count)).font(.caption).foregroundColor(p.textSecondary); Spacer(); if leaf.id == active { Image(systemName: "checkmark.circle.fill").foregroundColor(p.success) } }
                                 Text(verbatim: String(leaf.content.replacingOccurrences(of: "\n", with: " ").prefix(120))).font(.system(size: 11)).foregroundColor(p.textSecondary).lineLimit(2).multilineTextAlignment(.leading)
                             }.padding(6).frame(maxWidth: .infinity, alignment: .leading).background(p.card.opacity(leaf.id == active ? 1 : 0.6)).clipShape(RoundedRectangle(cornerRadius: 7))
-                        }.buttonStyle(.plain).textSelection(.disabled)
+                        }.buttonStyle(.clickingPlain).textSelection(.disabled)
                     }
                 }
             }.frame(maxHeight: 280)

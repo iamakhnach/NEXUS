@@ -2,7 +2,7 @@
 
 ## Звуки
 
-Параметры синтеза в `Sources/NEXUSKit/Infrastructure/System/AppSound.swift` взяты из бесплатного набора [bencho.dev/sounds](https://bencho.dev/sounds): Paid, Bump, Beacon, Hail, Hush. По [лицензии сайта](https://bencho.dev/licence) бесплатные звуки распространяются по MIT. Beacon восстановлен авторами сайта по cuelume.
+Параметры синтеза в `Sources/NEXUSKit/Infrastructure/System/AppSound.swift` взяты из бесплатного набора [bencho.dev/sounds](https://bencho.dev/sounds): Paid, Bump, Beacon, Hail, Hush, Wisp. По [лицензии сайта](https://bencho.dev/licence) бесплатные звуки распространяются по MIT. Beacon восстановлен авторами сайта по cuelume.
 
 - Copyright (c) 2026 Lorenzo Cabra
 - cuelume — Copyright (c) 2026 Daniel Belyi

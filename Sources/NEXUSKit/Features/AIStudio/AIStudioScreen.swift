@@ -52,7 +52,7 @@ struct AIStudioScreen: View {
                 }.pickerStyle(.segmented).labelsHidden().frame(minWidth: 420, maxWidth: 620)
                 Spacer()
                 Button { openWindow(id: "ai-chat") } label: { Image(systemName: "macwindow.badge.plus") }
-                    .buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.studio.chatWindow") + "\n" + L10n.t("ai.studio.chatWindow.help"))
+                    .buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.studio.chatWindow") + "\n" + L10n.t("ai.studio.chatWindow.help"))
                     .accessibilityLabel(L10n.t("ai.studio.chatWindow"))
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
@@ -108,7 +108,7 @@ struct AIModelsTab: View {
                 Spacer()
                 Button { showPaths = true } label: { Label(L10n.t("ai.studio.models.paths"), systemImage: "folder.badge.gearshape") }
                 Button { showAdd = true } label: { Label(L10n.t("ai.studio.models.add"), systemImage: "plus") }
-                Button { Task { await scan() } } label: { Label(L10n.t("ai.studio.models.refresh"), systemImage: "arrow.clockwise") }.buttonStyle(.borderedProminent)
+                Button { Task { await scan() } } label: { Label(L10n.t("ai.studio.models.refresh"), systemImage: "arrow.clockwise") }.buttonStyle(.clickingProminent)
                     .disabled(scanning || connection.state != .connected)
             }
             Text(L10n.t("ai.studio.models.hint", connection.profile.name)).font(.caption).foregroundColor(p.textSecondary)

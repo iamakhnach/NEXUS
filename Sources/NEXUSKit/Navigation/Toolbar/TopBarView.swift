@@ -40,7 +40,7 @@ struct TopBarView: View {
                 .background(p.card)
                     .clipShape(RoundedRectangle(cornerRadius: 7))
             }
-            .buttonStyle(.plain).textSelection(.disabled)
+            .buttonStyle(.clickingPlain).textSelection(.disabled)
 
             Spacer(minLength: 8)
 
@@ -74,7 +74,7 @@ struct TopBarView: View {
             .background(p.card)
             .clipShape(RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(.plain).textSelection(.disabled)
+        .buttonStyle(.clickingPlain).textSelection(.disabled)
         .popover(isPresented: $showServers) { serverList(p) }
     }
 
@@ -109,7 +109,7 @@ struct TopBarView: View {
                             .padding(.vertical, 4).padding(.horizontal, 10)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).textSelection(.disabled)
+                        .buttonStyle(.clickingPlain).textSelection(.disabled)
                         // Быстрое подключение прямо из списка: выбирает сервер и сразу начинает соединение.
                         ServerQuickConnectButton(serverID: s.id) {
                             app.selectedServerID = s.id
@@ -127,7 +127,7 @@ struct TopBarView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).textSelection(.disabled)
+            .buttonStyle(.clickingPlain).textSelection(.disabled)
         }
         .padding(8)
         .frame(minWidth: 280)
@@ -179,7 +179,7 @@ struct TopBarView: View {
                     }
                 }
         }
-        .buttonStyle(.plain).textSelection(.disabled)
+        .buttonStyle(.clickingPlain).textSelection(.disabled)
         .help(help)
     }
 }

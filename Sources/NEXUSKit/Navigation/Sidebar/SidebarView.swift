@@ -45,7 +45,7 @@ struct SidebarView: View {
                     .foregroundColor(p.textSecondary)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                 }
-                .buttonStyle(.plain).textSelection(.disabled)
+                .buttonStyle(.clickingPlain).textSelection(.disabled)
                 .help(collapsed ? L10n.t("sidebar.expand") : L10n.t("sidebar.collapse"))
             }
             .padding(8)
@@ -81,7 +81,7 @@ private struct SidebarItem: View {
             .clipShape(RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).textSelection(.disabled)
+        .buttonStyle(.clickingPlain).textSelection(.disabled)
         .help(section.title)
         .contextMenu {
             Button(section.title) { app.selectedSection = section }

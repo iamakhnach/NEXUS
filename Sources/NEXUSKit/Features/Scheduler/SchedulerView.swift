@@ -57,7 +57,7 @@ struct SchedulerScreen: View {
             Button {
                 var d = TaskDraft(); d.mechanism = store.recommended; editor = d
             } label: { Label(L10n.t("sched.new"), systemImage: "plus") }
-            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).textSelection(.disabled)
+            Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(p.backgroundSecondary)
     }
@@ -137,7 +137,7 @@ struct SchedulerScreen: View {
                 HStack {
                     Text(verbatim: t.meta.name).font(.title3.weight(.semibold)).lineLimit(2)
                     Spacer()
-                    Button { store.select(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled)
+                    Button { store.select(nil) } label: { Image(systemName: "xmark") }.buttonStyle(.clickingBorderless).textSelection(.disabled)
                 }
                 if let d = t.driftNote {
                     Label(d, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundColor(p.warning)

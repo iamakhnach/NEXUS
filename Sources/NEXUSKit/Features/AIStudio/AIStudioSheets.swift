@@ -89,7 +89,7 @@ struct AIConfigsPane: View {
             HStack {
                 Text(L10n.t("ai.studio.configs.title")).font(.headline)
                 Spacer()
-                Button { editing = newConfig() } label: { Label(L10n.t("ai.studio.configs.new"), systemImage: "plus") }.buttonStyle(.borderedProminent)
+                Button { editing = newConfig() } label: { Label(L10n.t("ai.studio.configs.new"), systemImage: "plus") }.buttonStyle(.clickingProminent)
             }
             Text(L10n.t("ai.studio.configs.hint")).font(.caption).foregroundColor(p.textSecondary)
             if let m = message { Text(verbatim: m).font(.callout).foregroundColor(p.warning) }
@@ -329,7 +329,7 @@ struct AIEndpointsPane: View {
             HStack {
                 Text(L10n.t("ai.studio.endpoints.title")).font(.headline)
                 Spacer()
-                Button { editing = AIEndpoint(id: studio.newID("ep-"), name: "", serverID: studio.serverID, kind: .openAICompatible, baseURL: "http://", access: .direct) } label: { Label(L10n.t("ai.studio.endpoints.add"), systemImage: "plus") }.buttonStyle(.borderedProminent)
+                Button { editing = AIEndpoint(id: studio.newID("ep-"), name: "", serverID: studio.serverID, kind: .openAICompatible, baseURL: "http://", access: .direct) } label: { Label(L10n.t("ai.studio.endpoints.add"), systemImage: "plus") }.buttonStyle(.clickingProminent)
             }
             Text(L10n.t("ai.studio.endpoints.hint")).font(.caption).foregroundColor(p.textSecondary)
             if let m = message { Text(verbatim: m).font(.callout).foregroundColor(p.warning) }
@@ -474,7 +474,7 @@ struct AIStudioSettingsTab: View {
                         Spacer()
                         if !settings.settings.defaultLaunchValues.isEmpty { Text(L10n.t("ai.studio.settings.launch.changed", settings.settings.defaultLaunchValues.count)).font(.caption).foregroundColor(p.textSecondary) }
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).textSelection(.disabled)
+                }.buttonStyle(.clickingPlain).textSelection(.disabled)
                 if showLaunch {
                 Text(L10n.t("ai.studio.settings.launch.hint")).font(.caption).foregroundColor(p.textSecondary)
                 ForEach(rt.parameters) { d in

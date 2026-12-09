@@ -152,7 +152,7 @@ struct MetricsChartCard: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).textSelection(.disabled)
+                .buttonStyle(.clickingPlain).textSelection(.disabled)
             }
         }
     }

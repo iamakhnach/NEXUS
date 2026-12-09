@@ -40,10 +40,10 @@ struct ChatSidebar: View {
                 HStack(spacing: 5) {
                     Image(systemName: "magnifyingglass").foregroundColor(p.textSecondary).font(.system(size: 11))
                     TextField(L10n.t("ai.chat.search"), text: $chat.searchText).textFieldStyle(.plain).font(.callout)
-                    if !chat.searchText.isEmpty { Button { chat.searchText = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary) }
+                    if !chat.searchText.isEmpty { Button { chat.searchText = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.clickingPlain).textSelection(.disabled).foregroundColor(p.textSecondary) }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 5).background(p.card).clipShape(RoundedRectangle(cornerRadius: 7))
-                Button { newConversation() } label: { Image(systemName: "square.and.pencil") }.buttonStyle(.borderless).textSelection(.disabled).help(L10n.t("ai.chat.new"))
+                Button { newConversation() } label: { Image(systemName: "square.and.pencil") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.new"))
                 Menu {
                     Button(L10n.t("ai.chat.export.button"), action: onExport).disabled(chat.selected == nil)
                     Button(L10n.t("ai.chat.import.button"), action: onImport)
@@ -113,13 +113,13 @@ struct ChatSidebar: View {
                                 Image(systemName: h.message.role == .user ? "person" : "cpu").font(.system(size: 9)).foregroundColor(p.textSecondary)
                                 Text(verbatim: h.conversationTitle).font(.system(size: 11, weight: .semibold)).lineLimit(1)
                                 Spacer()
-                                if unpin { Button { chat.setPinned(h.message.id, false); hits = hits } label: { Image(systemName: "pin.slash") }.buttonStyle(.borderless).textSelection(.disabled) }
+                                if unpin { Button { chat.setPinned(h.message.id, false); hits = hits } label: { Image(systemName: "pin.slash") }.buttonStyle(.clickingBorderless).textSelection(.disabled) }
                             }
                             Text(verbatim: h.snippet).font(.system(size: 11)).foregroundColor(p.textSecondary).lineLimit(3).multilineTextAlignment(.leading)
                             Text(verbatim: [h.message.model, Fmt.dateTime(h.message.createdAt)].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 9.5)).foregroundColor(p.textSecondary)
                         }
                         .padding(7).frame(maxWidth: .infinity, alignment: .leading).background(p.card.opacity(0.7)).clipShape(RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
-                    }.buttonStyle(.plain).textSelection(.disabled)
+                    }.buttonStyle(.clickingPlain).textSelection(.disabled)
                 }
             }
         }
@@ -139,7 +139,7 @@ struct ChatSidebar: View {
             .padding(.horizontal, 8).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
             .background(selected ? p.selection : Color.clear).clipShape(RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).textSelection(.disabled)
+        .buttonStyle(.clickingPlain).textSelection(.disabled)
         .contextMenu {
             Button(L10n.t("ai.chat.rename")) { renameText = chat.displayTitle(c); renaming = c.id }
             CopyMenuItem(title: L10n.t("copy.chatTitle"), value: chat.displayTitle(c))

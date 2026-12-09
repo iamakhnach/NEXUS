@@ -32,7 +32,7 @@ struct ChatExportSheet: View {
             HStack {
                 Button(L10n.t("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(L10n.t("ai.chat.export.save")) { save() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                Button(L10n.t("ai.chat.export.save")) { save() }.keyboardShortcut(.defaultAction).buttonStyle(.clickingProminent)
             }
         }.padding(18).frame(width: 440)
     }

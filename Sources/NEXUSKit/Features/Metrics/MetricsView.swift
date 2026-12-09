@@ -160,7 +160,7 @@ struct MetricsScreen: View {
             EmptyStateView(systemImage: "chart.xyaxis.line", title: L10n.t("metrics.needAgent.title"),
                            message: needAgentMessage, expand: false)
             if agent.state == .checking { ProgressView().controlSize(.small) }
-            Button(L10n.t("metrics.needAgent.open")) { showAgent = true }.buttonStyle(.borderedProminent)
+            Button(L10n.t("metrics.needAgent.open")) { showAgent = true }.buttonStyle(.clickingProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -260,7 +260,7 @@ struct MetricsScreen: View {
                     service.setCustom(from: customFrom, to: customTo)
                     showCustom = false
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.clickingProminent)
                 .disabled(customTo.timeIntervalSince(customFrom) < 10)
             }
         }
@@ -440,7 +440,7 @@ private struct EventsCard: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).textSelection(.disabled)
+                    .buttonStyle(.clickingPlain).textSelection(.disabled)
                     .help(L10n.t("metrics.events.zoomHint"))
                 }
                 if list.count > 40 {

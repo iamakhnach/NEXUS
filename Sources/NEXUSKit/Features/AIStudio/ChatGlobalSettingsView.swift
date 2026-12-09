@@ -83,7 +83,7 @@ struct SettingsGroup<C: View>: View {
         let p = themes.palette
         CardView {
             VStack(alignment: .leading, spacing: 10) {
-                HStack { Text(title).font(.callout.weight(.semibold)); Spacer(); if let reset { Button(L10n.t("ai.chat.global.resetGroup"), action: reset).buttonStyle(.borderless).textSelection(.disabled).font(.caption) } }
+                HStack { Text(title).font(.callout.weight(.semibold)); Spacer(); if let reset { Button(L10n.t("ai.chat.global.resetGroup"), action: reset).buttonStyle(.clickingBorderless).textSelection(.disabled).font(.caption) } }
                 if let hint { Text(hint).font(.caption).foregroundColor(p.textSecondary).fixedSize(horizontal: false, vertical: true) }
                 content()
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -189,7 +189,7 @@ struct ChatReasoningSettings: View {
                 }
                 Text(L10n.t("ai.chat.global.langList")).font(.caption).foregroundColor(p.textSecondary)
                 ForEach(settings.settings.chat.languages.filter { !AILanguage.defaults.map(\.code).contains($0.code) }) { l in
-                    HStack { Text(l.name); Spacer(); Button { settings.settings.chat.languages.removeAll { $0.code == l.code } } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).textSelection(.disabled) }
+                    HStack { Text(l.name); Spacer(); Button { settings.settings.chat.languages.removeAll { $0.code == l.code } } label: { Image(systemName: "xmark") }.buttonStyle(.clickingBorderless).textSelection(.disabled) }
                 }
             }
         }
@@ -485,7 +485,7 @@ struct ChatHotkeySettings: View {
                         if let other = AIHotkeyAction.allCases.first(where: { $0 != a && settings.settings.chat.hotkey($0) == h }) { return L10n.t("ai.chat.hotkey.duplicate", other.title) }
                         return nil
                     })
-                    Button(L10n.t("ai.chat.hotkey.reset")) { settings.settings.chat.hotkeys[a.rawValue] = nil }.buttonStyle(.borderless).textSelection(.disabled).disabled(settings.settings.chat.hotkeys[a.rawValue] == nil)
+                    Button(L10n.t("ai.chat.hotkey.reset")) { settings.settings.chat.hotkeys[a.rawValue] = nil }.buttonStyle(.clickingBorderless).textSelection(.disabled).disabled(settings.settings.chat.hotkeys[a.rawValue] == nil)
                     Spacer()
                 }
             }

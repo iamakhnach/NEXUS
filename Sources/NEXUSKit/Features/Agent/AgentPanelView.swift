@@ -87,14 +87,14 @@ struct AgentPanelView: View {
                     switch agent.state {
                     case .notInstalled:
                         Button(L10n.t("agent.install")) { confirmInstall = true }
-                            .buttonStyle(.borderedProminent).disabled(agent.release == nil || agent.isBusy)
+                            .buttonStyle(.clickingProminent).disabled(agent.release == nil || agent.isBusy)
                         if agent.release == nil { Text(L10n.t("agent.noBinaries")).font(.caption).foregroundColor(p.error) }
                     case .running:
-                        if agent.updateAvailable { Button(L10n.t("agent.update")) { confirmInstall = true }.buttonStyle(.borderedProminent) }
+                        if agent.updateAvailable { Button(L10n.t("agent.update")) { confirmInstall = true }.buttonStyle(.clickingProminent) }
                         Button(L10n.t("agent.stop")) { Task { await agent.stopService() } }
                         Button(L10n.t("agent.uninstall")) { confirmUninstall = true }
                     case .stopped:
-                        Button(L10n.t("agent.start")) { Task { await agent.startService() } }.buttonStyle(.borderedProminent)
+                        Button(L10n.t("agent.start")) { Task { await agent.startService() } }.buttonStyle(.clickingProminent)
                         if agent.updateAvailable { Button(L10n.t("agent.update")) { confirmInstall = true } }
                         Button(L10n.t("agent.uninstall")) { confirmUninstall = true }
                     case .incompatible, .failed:
@@ -163,7 +163,7 @@ struct AgentPanelView: View {
                     Spacer()
                     Button(L10n.t("agent.prune")) { Task { await agent.pruneNow() } }
                     Button(L10n.t("agent.apply")) { Task { await agent.apply(config: draft) } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.clickingProminent)
                         .disabled(draft == agent.status?.config || !agent.isRunning || agent.isBusy)
                 }
             }

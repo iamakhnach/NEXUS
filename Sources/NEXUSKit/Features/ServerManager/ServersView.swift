@@ -146,7 +146,7 @@ private struct ServerRow: View {
                     app.selectedServerID = connection.id
                     connection.connect()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.clickingProminent)
             }
             // Редкие действия — в меню: на карточке остаётся только подключение, а удаление не под рукой.
             Menu {

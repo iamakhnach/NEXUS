@@ -82,7 +82,7 @@ struct ConfigEditorSheet: View {
         case .needsElevation:
             VStack(spacing: 12) {
                 EmptyStateView(systemImage: "lock.shield", title: L10n.t("config.elevation.title"), message: L10n.t("config.elevation.message"), expand: false)
-                Button(L10n.t("config.elevation.open")) { store.loadElevated() }.buttonStyle(.borderedProminent)
+                Button(L10n.t("config.elevation.open")) { store.loadElevated() }.buttonStyle(.clickingProminent)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready:
             CodeTextView(text: $store.text, format: store.format, palette: p, line: $line, column: $column)

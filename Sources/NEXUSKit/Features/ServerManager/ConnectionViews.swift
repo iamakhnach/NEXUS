@@ -64,7 +64,7 @@ struct DisconnectedStateView: View {
                 Button(L10n.t("servers.cancel")) { connection.disconnect() }
             } else {
                 Button(L10n.t("servers.connect")) { connection.connect() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.clickingProminent)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -89,13 +89,13 @@ struct ServerQuickConnectButton: View {
         var body: some View {
             switch connection.state {
             case .connected:
-                Button(L10n.t("topbar.server.disconnect")) { connection.disconnect() }.buttonStyle(.bordered).controlSize(.small)
+                Button(L10n.t("topbar.server.disconnect")) { connection.disconnect() }.buttonStyle(.clickingBordered).controlSize(.small)
             case .connecting, .awaitingHostKey, .reconnecting:
                 Button { connection.disconnect() } label: {
                     HStack(spacing: 5) { ProgressView().controlSize(.mini); Text(L10n.t("topbar.server.cancel")) }
-                }.buttonStyle(.bordered).controlSize(.small).help(L10n.t("topbar.server.cancel.help"))
+                }.buttonStyle(.clickingBordered).controlSize(.small).help(L10n.t("topbar.server.cancel.help"))
             case .disconnected, .failed:
-                Button(L10n.t("topbar.server.connect")) { onConnect(); connection.connect() }.buttonStyle(.borderedProminent).controlSize(.small)
+                Button(L10n.t("topbar.server.connect")) { onConnect(); connection.connect() }.buttonStyle(.clickingProminent).controlSize(.small)
             }
         }
     }

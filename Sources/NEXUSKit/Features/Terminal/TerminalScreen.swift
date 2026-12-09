@@ -116,7 +116,7 @@ struct TerminalScreen: View {
                 // Сам значок крошечный: нажимается вся область вокруг него.
                 Image(systemName: "xmark").font(.caption2).frame(width: 24, height: 26).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundColor(p.textSecondary).help(L10n.t("terminal.tab.close"))
+            .buttonStyle(.clickingPlain).foregroundColor(p.textSecondary).help(L10n.t("terminal.tab.close"))
             .padding(.trailing, 2)
         }
         .background(selected ? p.selection : p.card.opacity(0.5))
@@ -196,7 +196,7 @@ struct TerminalScreen: View {
 
     private func bar(_ image: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: image).frame(width: 24, height: 22) }
-            .buttonStyle(.plain).textSelection(.disabled).foregroundColor(p.textSecondary).help(help)
+            .buttonStyle(.clickingPlain).textSelection(.disabled).foregroundColor(p.textSecondary).help(help)
     }
 
     private func newPersistent() {
@@ -381,7 +381,7 @@ private struct PaneContent: View {
                 Image(systemName: "bolt.horizontal.circle").foregroundColor(p.warning)
                 Text(reason).font(.callout).lineLimit(2)
                 Spacer()
-                Button(L10n.t("terminal.reconnect")) { pane.reconnect() }.buttonStyle(.borderedProminent)
+                Button(L10n.t("terminal.reconnect")) { pane.reconnect() }.buttonStyle(.clickingProminent)
                 Button(L10n.t("terminal.pane.close")) { workspace.closePane(tab: tab.id, pane: pane.id) }
             }
             .padding(10)
@@ -398,9 +398,9 @@ private struct PaneContent: View {
                 .textFieldStyle(.plain).frame(width: 190)
                 .onChange(of: pane.findText) { _ in pane.find(next: true) }
             if let m = pane.matches { Text(verbatim: "\(m.index)/\(m.total)").font(.caption.monospacedDigit()).foregroundColor(p.textSecondary) }
-            Button { pane.find(next: false) } label: { Image(systemName: "chevron.up") }.buttonStyle(.plain).textSelection(.disabled)
-            Button { pane.find(next: true) } label: { Image(systemName: "chevron.down") }.buttonStyle(.plain).textSelection(.disabled)
-            Button { pane.findVisible = false; pane.clearFind() } label: { Image(systemName: "xmark") }.buttonStyle(.plain).textSelection(.disabled)
+            Button { pane.find(next: false) } label: { Image(systemName: "chevron.up") }.buttonStyle(.clickingPlain).textSelection(.disabled)
+            Button { pane.find(next: true) } label: { Image(systemName: "chevron.down") }.buttonStyle(.clickingPlain).textSelection(.disabled)
+            Button { pane.findVisible = false; pane.clearFind() } label: { Image(systemName: "xmark") }.buttonStyle(.clickingPlain).textSelection(.disabled)
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(p.card)

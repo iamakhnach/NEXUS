@@ -462,7 +462,7 @@ struct AIInstanceDiagView: View {
                             Text(verbatim: r.layout.contextSize.map { "ctx \($0)" } ?? "").font(.caption).foregroundColor(p.textSecondary)
                             Spacer()
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).textSelection(.disabled)
+                    }.buttonStyle(.clickingPlain).textSelection(.disabled)
                     Divider().opacity(0.4)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
