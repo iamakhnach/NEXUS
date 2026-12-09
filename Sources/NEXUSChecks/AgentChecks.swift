@@ -35,6 +35,15 @@ private func repoRoot() -> URL {
 
 func devAgentBinary() -> URL { repoRoot().appendingPathComponent("build/agent-dev/nexus-agent-darwin-arm64") }
 
+/// Страховка для проверок с потоками событий: по истечении срока закрывает клиента,
+/// поток завершается и проверка падает с ошибкой, а не висит.
+private func closeLater(_ client: AgentClient, after seconds: Double = 5) -> Task<Void, Never> {
+    Task {
+        do { try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) } catch { return }
+        await client.close()
+    }
+}
+
 @MainActor
 func runAgentChecks() async {
     print("\n— Агент: протокол, установщик, контракт Go↔Swift —")
@@ -103,6 +112,8 @@ func runAgentChecks() async {
     await test("Клиент: подписка присылает типизированные снимки; чужие события не мешают") {
         let t = MemoryTransport()
         let client = AgentClient(transport: t)
+        let watchdog = closeLater(client)
+        defer { watchdog.cancel() }
         let streamTask = Task { () -> [AgentSampleEvent] in
             let s = try await client.subscribe(intervalMs: 500)
             var got: [AgentSampleEvent] = []
@@ -115,14 +126,42 @@ func runAgentChecks() async {
         t.serverSays(#"{"event":"sample","data":{"ts":1000,"snapshot":{"timestamp":"2026-11-13T10:00:00Z","cpu":{"perCore":[],"load1":0.5},"gpus":[]}}}"#)
         t.serverSays(#"{"event":"sample","data":{"ts":2000,"snapshot":{"timestamp":"2026-11-13T10:00:02Z","cpu":{"usage":42.5,"perCore":[40,45]}}}}"#)
         let got = try await streamTask.value
+        guard got.count == 2 else { check(false, "получено снимков: \(got.count)"); return }
         check(got.count == 2 && got[0].snapshot.cpu?.usage == nil && got[0].snapshot.gpus?.isEmpty == true, "usage отсутствует = nil, gpus [] = «нет видеокарт»")
         check(got[1].snapshot.cpu?.usage == 42.5 && got[1].snapshot.cpu?.perCore == [40, 45] && got[1].snapshot.gpus == nil)
         await client.close()
     }
 
+    await test("Клиент: снимки, пришедшие вплотную за ответом на подписку, не теряются") {
+        var lost = 0
+        for _ in 0..<50 {
+            let t = MemoryTransport()
+            let client = AgentClient(transport: t)
+            let watchdog = closeLater(client, after: 1)
+            let live = Task { () -> Int in
+                let s = try await client.subscribe(intervalMs: 500)
+                var n = 0
+                for await _ in s { n += 1; if n == 2 { break } }
+                return n
+            }
+            while t.sent.isEmpty { await Task.yield() }
+            // Ответ и оба снимка уже лежат в канале, пока подписчик ещё не проснулся.
+            t.serverSays(#"{"id":\#(t.requestID(0)!),"result":{"subscribed":true}}"#)
+            t.serverSays(#"{"event":"sample","data":{"ts":1,"snapshot":{"timestamp":"2026-11-13T10:00:00Z"}}}"#)
+            t.serverSays(#"{"event":"sample","data":{"ts":2,"snapshot":{"timestamp":"2026-11-13T10:00:02Z"}}}"#)
+            let n = (try? await live.value) ?? 0
+            watchdog.cancel()
+            await client.close()
+            if n != 2 { lost += 1; if lost == 3 { break } }
+        }
+        check(lost == 0, "подписок с потерянными снимками: \(lost)")
+    }
+
     await test("Клиент: параллельные экспорты и живая подписка не отбирают события друг у друга") {
         let t = MemoryTransport()
         let client = AgentClient(transport: t)
+        let watchdog = closeLater(client)
+        defer { watchdog.cancel() }
         let live = Task { () -> Int in
             let s = try await client.subscribe(intervalMs: 500)
             var n = 0

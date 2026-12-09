@@ -78,16 +78,17 @@ public actor AgentClient {
     }
 
     /// Отдельный поток событий для каждого потребителя (подписки не отбирают события друг у друга).
-    public func eventStream() -> AsyncStream<AgentEvent> {
-        let id = UUID()
-        return AsyncStream(bufferingPolicy: .unbounded) { cont in
+    public func eventStream() -> AsyncStream<AgentEvent> { makeEventStream(id: UUID()) }
+
+    private func makeEventStream(id: UUID) -> AsyncStream<AgentEvent> {
+        AsyncStream(bufferingPolicy: .unbounded) { cont in
             if finished { cont.finish(); return }
             subscribers[id] = cont
             cont.onTermination = { [weak self] _ in Task { await self?.removeSubscriber(id) } }
         }
     }
 
-    private func removeSubscriber(_ id: UUID) { subscribers[id] = nil }
+    private func removeSubscriber(_ id: UUID) { subscribers.removeValue(forKey: id)?.finish() }
 
     // MARK: Запросы
 
@@ -192,8 +193,12 @@ public actor AgentClient {
     /// Подписка на новые снимки. Поток завершается при потере связи.
     public func subscribe(intervalMs: Int = 1000) async throws -> AsyncStream<AgentSampleEvent> {
         struct P: Encodable { var intervalMs: Int }
-        _ = try await raw("subscribe", P(intervalMs: intervalMs))
-        let source = eventStream()
+        // Получатель событий заводится до отправки запроса: пока вызывающий ждёт ответ,
+        // актор уже разбирает следующие строки, и снимки вплотную за ответом иначе терялись бы.
+        let subscriber = UUID()
+        let source = makeEventStream(id: subscriber)
+        do { _ = try await raw("subscribe", P(intervalMs: intervalMs)) }
+        catch { removeSubscriber(subscriber); throw error }
         return AsyncStream { continuation in
             let task = Task {
                 let decoder = JSONDecoder()
