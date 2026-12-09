@@ -134,11 +134,13 @@ struct DashboardView: View {
 
             if busy { ProgressView().controlSize(.small) }
 
-            Picker(L10n.t("dashboard.interval"), selection: Binding(
+            Picker("", selection: Binding(
                 get: { dashboard.interval }, set: { dashboard.setInterval($0) })) {
                 ForEach(MonitoringService.intervals, id: \.self) { Text(verbatim: "\(Int($0)) \(L10n.t("unit.sec"))").tag($0) }
             }
-            .frame(width: 150)
+            .labelsHidden()
+            .frame(width: 80)
+            .accessibilityLabel(L10n.t("dashboard.interval"))
             .disabled(isAgentSource)
             .help(isAgentSource ? L10n.t("dashboard.interval.agentHelp") : L10n.t("dashboard.interval.help"))
 
@@ -155,13 +157,10 @@ struct DashboardView: View {
             } label: {
                 Label(L10n.t("dashboard.report.copy"), systemImage: "doc.on.clipboard")
             } primaryAction: { copy(.full) }
+            .labelStyle(.iconOnly)
+            .fixedSize()
             .disabled(busy || connection.state != .connected)
             .help(L10n.t("dashboard.report.help"))
-
-            Button { showAgent = true } label: {
-                Image(systemName: "antenna.radiowaves.left.and.right")
-            }
-            .help(L10n.t("agent.open"))
 
             PowerControls(connection: connection)
 
@@ -257,20 +256,9 @@ private struct HeaderCard: View {
         let info = service.info
         CardView {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    StatusDot(color: p.color(for: connection.state))
-                    Text(connection.profile.name).font(.title3.weight(.semibold))
-                    Text(connection.state.title).font(.caption).foregroundColor(p.color(for: connection.state))
-                    Spacer()
-                    HStack(spacing: 4) {
-                        if service.isStale {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(p.warning)
-                            Text(L10n.t("dashboard.stale")).foregroundColor(p.warning)
-                        }
-                        Text(verbatim: "\(L10n.t("dashboard.updated")): \(Fmt.time(service.lastUpdate))")
-                            .foregroundColor(p.textSecondary)
-                    }
-                    .font(.caption)
+                // Имя сервера, SSH и задержка уже есть в верхней строке и строке состояния — здесь не повторяются.
+                if service.isStale {
+                    Label(L10n.t("dashboard.stale"), systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundColor(p.warning)
                 }
                 if let e = service.lastError, service.isStale {
                     Text(e).font(.caption).foregroundColor(p.error)
@@ -282,7 +270,6 @@ private struct HeaderCard: View {
                     item(L10n.t("dashboard.info.address"), info?.addresses.isEmpty == false
                          ? info!.addresses.prefix(2).joined(separator: ", ") : connection.profile.host)
                     item(L10n.t("dashboard.info.uptime"), Fmt.duration(service.snapshot?.uptime))
-                    item(L10n.t("dashboard.info.ssh"), connection.state.title)
                     Button(action: openAgent) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(L10n.t("dashboard.info.agent")).font(.caption).foregroundColor(p.textSecondary)
@@ -293,8 +280,7 @@ private struct HeaderCard: View {
                     .buttonStyle(.plain).textSelection(.disabled)
                     .help(L10n.t("agent.open"))
                     item(L10n.t("dashboard.info.source"), sourceText)
-                    item(L10n.t("dashboard.info.latency"),
-                         connection.latencyMs.map { "\($0) \(L10n.t("unit.ms"))" } ?? Fmt.dash)
+                    item(L10n.t("dashboard.updated"), Fmt.time(service.lastUpdate))
                 }
             }
         }

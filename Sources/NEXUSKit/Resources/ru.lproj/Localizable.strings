@@ -259,9 +259,7 @@
 "dashboard.info.arch" = "Архитектура";
 "dashboard.info.address" = "Адрес";
 "dashboard.info.uptime" = "Время работы";
-"dashboard.info.ssh" = "SSH";
 "dashboard.info.agent" = "Агент";
-"dashboard.info.latency" = "Задержка";
 
 "dashboard.cpu.cores" = "Ядра / потоки";
 "dashboard.cpu.model" = "Модель";

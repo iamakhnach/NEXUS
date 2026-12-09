@@ -6,6 +6,7 @@ struct MetricCardFrame<Content: View>: View {
     let card: DashboardCard
     @ViewBuilder var content: Content
     @EnvironmentObject private var themes: ThemeStore
+    @State private var hovering = false
 
     var body: some View {
         let p = themes.palette
@@ -17,11 +18,13 @@ struct MetricCardFrame<Content: View>: View {
                     Spacer()
                     Image(systemName: "line.3.horizontal").font(.caption).foregroundColor(p.textSecondary.opacity(0.6))
                         .help(L10n.t("dashboard.card.dragHint"))
+                        .opacity(hovering ? 1 : 0)
                 }
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .onHover { hovering = $0 }
     }
 }
 
@@ -87,15 +90,8 @@ struct CPUCardView: View {
         let p = themes.palette
         MetricCardFrame(card: .cpu) {
             if let c = service.snapshot?.cpu {
-                HStack(alignment: .bottom) {
-                    BigValue(text: Fmt.percent(c.usage), color: p.level(c.usage))
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(verbatim: "user \(Fmt.percent(c.user))  system \(Fmt.percent(c.system))")
-                        Text(verbatim: "iowait \(Fmt.percent(c.iowait))  steal \(Fmt.percent(c.steal))")
-                    }
-                    .font(.caption).foregroundColor(p.textSecondary)
-                }
+                BigValue(text: Fmt.percent(c.usage), color: p.level(c.usage))
+                    .help("user \(Fmt.percent(c.user)) · system \(Fmt.percent(c.system)) · iowait \(Fmt.percent(c.iowait)) · steal \(Fmt.percent(c.steal))")
                 SparklineView(series: [spark("cpu", "CPU", p.chart[0], service.history, \.cpu)],
                               domain: 0...100, unit: { Fmt.percentWhole($0) })
                 if !c.perCore.isEmpty {
@@ -111,9 +107,10 @@ struct CPUCardView: View {
                 Divider().overlay(p.border)
                 MetricRow(title: "Load Average", value: [c.load1, c.load5, c.load15].map { Fmt.decimal($0) }.joined(separator: "  "))
                 if let i = service.info {
-                    MetricRow(title: L10n.t("dashboard.cpu.cores"),
-                              value: "\(i.physicalCores.map(String.init) ?? Fmt.dash) / \(i.logicalCPUs.map(String.init) ?? Fmt.dash)")
-                    if let m = i.cpuModel { MetricRow(title: L10n.t("dashboard.cpu.model"), value: m) }
+                    // Модель и число ядер не меняются: одной строкой, подписи — в подсказке.
+                    Text(verbatim: [i.cpuModel, "\(i.physicalCores.map(String.init) ?? Fmt.dash) / \(i.logicalCPUs.map(String.init) ?? Fmt.dash)"].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption).foregroundColor(p.textSecondary).lineLimit(1).truncationMode(.middle)
+                        .help("\(L10n.t("dashboard.cpu.model")) · \(L10n.t("dashboard.cpu.cores"))")
                 }
                 MetricRow(title: L10n.t("dashboard.cpu.frequency"),
                           value: c.maxFrequencyMHz == nil ? Fmt.frequency(mhz: c.frequencyMHz)
@@ -145,8 +142,7 @@ struct MemoryCardView: View {
                               domain: 0...100, unit: { Fmt.percentWhole($0) })
                 Divider().overlay(p.border)
                 MetricRow(title: L10n.t("dashboard.mem.available"), value: Fmt.bytes(m.available))
-                MetricRow(title: L10n.t("dashboard.mem.free"), value: Fmt.bytes(m.free))
-                MetricRow(title: L10n.t("dashboard.mem.cache"), value: Fmt.bytes(m.cached &+ m.buffers))
+                    .help("\(L10n.t("dashboard.mem.free")): \(Fmt.bytes(m.free))\n\(L10n.t("dashboard.mem.cache")): \(Fmt.bytes(m.cached &+ m.buffers))")
                 MetricRow(title: "Swap", value: m.swapTotal == 0 ? L10n.t("dashboard.mem.noSwap")
                           : "\(Fmt.bytes(m.swapUsed)) / \(Fmt.bytes(m.swapTotal))",
                           valueColor: m.swapTotal > 0 && Double(m.swapUsed) / Double(m.swapTotal) > 0.5 ? p.warning : nil)
