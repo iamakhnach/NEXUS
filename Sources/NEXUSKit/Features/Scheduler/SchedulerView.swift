@@ -72,6 +72,12 @@ struct SchedulerScreen: View {
                 }
                 ForEach(l.tasks) { t in
                     taskRow(t).tag(t.id)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            CopyMenuItem(title: L10n.t("copy.name"), value: t.meta.name)
+                            CopyMenuItem(title: L10n.t("copy.command"), value: t.meta.command)
+                            CopyMenuItem(title: L10n.t("copy.schedule"), value: t.meta.schedule.humanDescription)
+                        }
                 }
             }
             Section {
@@ -85,6 +91,11 @@ struct SchedulerScreen: View {
                                 Text(verbatim: f.detail).font(.caption2).foregroundColor(p.textSecondary).lineLimit(1)
                             }
                             Text(verbatim: f.command).font(.caption).foregroundColor(p.textSecondary).lineLimit(2)
+                        }
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            CopyMenuItem(title: L10n.t("copy.command"), value: f.command)
+                            CopyMenuItem(title: L10n.t("copy.schedule"), value: f.schedule)
                         }
                     }
                     Text(L10n.t("sched.foreign.hint")).font(.caption2).foregroundColor(p.textSecondary)

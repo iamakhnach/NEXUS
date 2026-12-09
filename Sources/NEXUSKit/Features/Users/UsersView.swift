@@ -116,6 +116,13 @@ struct UsersScreen: View {
                     }
                     .font(.system(size: 12))
                     .tag(u.name)
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        CopyMenuItem(title: L10n.t("copy.name"), value: u.name)
+                        CopyMenuItem(title: L10n.t("copy.uid"), value: String(u.uid))
+                        CopyMenuItem(title: L10n.t("copy.home"), value: u.home)
+                        CopyMenuItem(title: L10n.t("copy.shell"), value: u.shell)
+                    }
                 }
             }
             .textSelection(.disabled).listStyle(.plain)

@@ -24,6 +24,21 @@ public struct StatusDot: View {
     public var body: some View { Circle().fill(color).frame(width: 8, height: 8) }
 }
 
+/// Пункт меню по правому щелчку, кладущий строку в буфер обмена.
+/// Нужен там, где текст не выделяется: в строках списков с выбором и на кликабельных карточках.
+struct CopyMenuItem: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        Button(title) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(value, forType: .string)
+        }
+        .disabled(value.isEmpty)
+    }
+}
+
 /// Пустое состояние раздела.
 public struct EmptyStateView: View {
     @EnvironmentObject private var themes: ThemeStore

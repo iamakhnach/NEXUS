@@ -142,6 +142,7 @@ struct ChatSidebar: View {
         .buttonStyle(.plain).textSelection(.disabled)
         .contextMenu {
             Button(L10n.t("ai.chat.rename")) { renameText = chat.displayTitle(c); renaming = c.id }
+            CopyMenuItem(title: L10n.t("copy.chatTitle"), value: chat.displayTitle(c))
             Button(L10n.t("ai.chat.export.button")) { chat.selectedID = c.id; onExport() }
             Button(L10n.t("ai.chat.delete"), role: .destructive) { deleting = c.id }
         }

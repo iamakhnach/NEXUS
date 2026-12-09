@@ -87,6 +87,10 @@ struct AutomationScreen: View {
                                 }
                             }
                         }.tag(s.id)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            CopyMenuItem(title: L10n.t("copy.name"), value: s.name)
+                        }
                     }
                 }
             }.textSelection(.disabled).listStyle(.inset).scrollContentBackground(.hidden).background(p.background)

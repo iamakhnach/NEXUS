@@ -126,6 +126,8 @@ struct CommandsScreen: View {
                 .contextMenu {
                     Button(L10n.t("cmd.run")) { startRun(c) }.disabled(app.selectedServerID == nil)
                     Button(L10n.t("cmd.edit")) { editing = c }
+                    CopyMenuItem(title: L10n.t("copy.name"), value: c.name)
+                    CopyMenuItem(title: L10n.t("copy.commandText"), value: c.text)
                     Button(L10n.t("cmd.duplicate")) { if let d = library.duplicate(c.id) { selection = d.id } }
                     Button(L10n.t(c.favorite ? "cmd.unfavorite" : "cmd.favorite")) { library.toggleFavorite(c.id) }
                     Divider()

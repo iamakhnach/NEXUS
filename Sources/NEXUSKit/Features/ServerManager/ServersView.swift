@@ -123,6 +123,7 @@ private struct ServerRow: View {
         .contextMenu {
             Button(L10n.t("servers.edit"), action: onEdit)
             Button(L10n.t("servers.duplicate")) { duplicate() }
+            CopyMenuItem(title: L10n.t("copy.address"), value: "\(s.username)@\(s.host):\(s.port)")
             Divider()
             Button(L10n.t("servers.delete"), role: .destructive) { confirmDelete = true }
         }

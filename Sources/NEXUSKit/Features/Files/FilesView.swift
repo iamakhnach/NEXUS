@@ -265,6 +265,7 @@ struct FilesScreen: View {
         Divider()
         Button(L10n.t("files.menu.properties")) { store.showProperties(e) }.disabled(t.count > 1)
         Button(L10n.t("files.menu.copyPath")) { store.copyPath(t) }
+        CopyMenuItem(title: L10n.t("copy.name"), value: t.map(\.name).joined(separator: "\n"))
     }
 
     @ViewBuilder private var emptyMenu: some View {

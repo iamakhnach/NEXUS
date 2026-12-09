@@ -188,6 +188,7 @@ struct ProcessesScreen: View {
         Divider()
         Button(L10n.t("proc.action.terminal")) { openTerminal(row) }
         Button(L10n.t("proc.action.copyPid")) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(String(row.pid), forType: .string) }
+        CopyMenuItem(title: L10n.t("copy.name"), value: row.name)
     }
 
     // MARK: Подробности

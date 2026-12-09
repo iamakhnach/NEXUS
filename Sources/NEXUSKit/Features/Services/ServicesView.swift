@@ -109,6 +109,11 @@ struct ServicesScreen: View {
                         .font(.system(size: 12))
                         .tag(u.name)
                         .id(u.name)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            CopyMenuItem(title: L10n.t("copy.name"), value: u.name)
+                            CopyMenuItem(title: L10n.t("copy.description"), value: u.description)
+                        }
                     }
                 }
                 .textSelection(.disabled).listStyle(.plain)
