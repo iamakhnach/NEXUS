@@ -38,8 +38,7 @@ struct TopBarView: View {
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .frame(minWidth: 140, idealWidth: 280, maxWidth: 320)
                 .background(p.card)
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(p.border, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(.plain)
 
@@ -73,7 +72,6 @@ struct TopBarView: View {
             }
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(p.card)
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(p.border, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)

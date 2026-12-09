@@ -48,11 +48,11 @@ struct StatusBarView: View {
         .foregroundColor(p.textSecondary)
         .padding(.horizontal, 12)
         .frame(height: 26)
-        .background(p.backgroundSecondary)
+        .background(p.background)
     }
 
     private func divider(_ p: Palette) -> some View {
-        Rectangle().fill(p.border).frame(width: 1, height: 12)
+        Text(verbatim: "·").foregroundColor(p.textSecondary.opacity(0.6))
     }
 }
 

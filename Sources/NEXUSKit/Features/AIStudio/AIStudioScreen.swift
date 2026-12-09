@@ -47,15 +47,15 @@ struct AIStudioScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "brain.head.profile").foregroundColor(p.accent)
-                Text(L10n.t("ai.studio.title")).font(.headline)
                 Picker("", selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue })) {
-                    ForEach(StudioTab.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    ForEach(StudioTab.allCases) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().frame(minWidth: 420, maxWidth: 620)
                 Spacer()
-                Button { openWindow(id: "ai-chat") } label: { Label(L10n.t("ai.studio.chatWindow"), systemImage: "macwindow.badge.plus") }.help(L10n.t("ai.studio.chatWindow.help"))
+                Button { openWindow(id: "ai-chat") } label: { Image(systemName: "macwindow.badge.plus") }
+                    .buttonStyle(.borderless).help(L10n.t("ai.studio.chatWindow") + "\n" + L10n.t("ai.studio.chatWindow.help"))
+                    .accessibilityLabel(L10n.t("ai.studio.chatWindow"))
             }
-            .padding(.horizontal, 14).padding(.vertical, 9).background(p.backgroundSecondary)
+            .padding(.horizontal, 14).padding(.vertical, 8)
             Rectangle().fill(p.border).frame(height: 1)
             if tab != .chat && tab != .settings && connection.state != .connected {
                 Label(L10n.t("ai.studio.offline"), systemImage: "wifi.exclamationmark").font(.caption).foregroundColor(p.warning)
