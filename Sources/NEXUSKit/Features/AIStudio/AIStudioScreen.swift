@@ -53,10 +53,6 @@ struct AIStudioScreen: View {
                     ForEach(StudioTab.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().frame(minWidth: 420, maxWidth: 620)
                 Spacer()
-                HStack(spacing: 5) {
-                    StatusDot(color: connection.state == .connected ? p.success : p.warning)
-                    Text(verbatim: connection.profile.name).font(.caption).foregroundColor(p.textSecondary)
-                }
                 Button { openWindow(id: "ai-chat") } label: { Label(L10n.t("ai.studio.chatWindow"), systemImage: "macwindow.badge.plus") }.help(L10n.t("ai.studio.chatWindow.help"))
             }
             .padding(.horizontal, 14).padding(.vertical, 9).background(p.backgroundSecondary)

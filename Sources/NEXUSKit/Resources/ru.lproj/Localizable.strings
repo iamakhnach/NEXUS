@@ -26,13 +26,11 @@
 "topbar.notifications.empty" = "Уведомлений нет";
 "topbar.operations" = "Фоновые операции";
 "topbar.operations.empty" = "Фоновых операций нет";
-"topbar.settings" = "Настройки";
 "topbar.lastConnected" = "Подключение: %@";
 "topbar.neverConnected" = "Ещё не подключались";
 
 "sidebar.collapse" = "Свернуть панель";
 "sidebar.expand" = "Развернуть панель";
-"sidebar.connection.none" = "Нет подключения";
 "sidebar.connection.connected" = "Подключено";
 
 "palette.title" = "Быстрый переход";
@@ -46,12 +44,10 @@
 "menu.palette" = "Быстрый переход…";
 "menu.navigate" = "Навигация";
 
-"status.server" = "Сервер";
 "status.ssh" = "SSH";
 "status.agent" = "Агент";
 "status.latency" = "Задержка";
 "status.terminals" = "Терминалы";
-"status.operations" = "Операции";
 "status.unavailable" = "—";
 
 "state.disconnected" = "Отключён";

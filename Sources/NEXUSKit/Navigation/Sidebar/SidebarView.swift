@@ -33,11 +33,6 @@ struct SidebarView: View {
             Rectangle().fill(p.border).frame(height: 1)
 
             VStack(alignment: .leading, spacing: 2) {
-                if !collapsed {
-                    SidebarConnectionIndicator()
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 4)
-                }
                 SidebarItem(section: .servers)
                 SidebarItem(section: .settings)
                 Button {
@@ -126,24 +121,5 @@ struct SidebarResizeHandle: View {
                             .onEnded { _ in startWidth = nil }
                     )
             )
-    }
-}
-
-private struct SidebarConnectionIndicator: View {
-    @EnvironmentObject private var app: AppState
-    @EnvironmentObject private var themes: ThemeStore
-    @EnvironmentObject private var manager: ConnectionManager
-
-    var body: some View {
-        if let conn = manager.connection(for: app.selectedServerID) {
-            ConnectionSummary(connection: conn)
-                .font(.caption).foregroundColor(themes.palette.textSecondary)
-        } else {
-            HStack(spacing: 5) {
-                StatusDot(color: themes.palette.textSecondary)
-                Text(L10n.t("sidebar.connection.none")).font(.caption)
-                    .foregroundColor(themes.palette.textSecondary)
-            }
-        }
     }
 }

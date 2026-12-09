@@ -6,7 +6,6 @@ struct StatusBarView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var themes: ThemeStore
     @EnvironmentObject private var manager: ConnectionManager
-    @EnvironmentObject private var ops: OperationsStore
     @EnvironmentObject private var terminal: TerminalWorkspace
 
     @State private var showDetails = false
@@ -16,8 +15,6 @@ struct StatusBarView: View {
         let unavailable = L10n.t("status.unavailable")
         let conn = manager.connection(for: app.selectedServerID)
         HStack(spacing: 14) {
-            Text(verbatim: "\(L10n.t("status.server")): \(conn?.profile.name ?? unavailable)").lineLimit(1)
-            divider(p)
             if let conn {
                 Button { showDetails.toggle() } label: {
                     ConnectionSummary(connection: conn, prefix: L10n.t("status.ssh"))
@@ -43,11 +40,9 @@ struct StatusBarView: View {
             if let conn { ConnectionLatencyText(connection: conn) }
             else { Text(verbatim: "\(L10n.t("status.latency")): \(unavailable)") }
             Spacer()
-            Text(verbatim: "\(L10n.t("status.connections")): \(manager.connectedCount)")
-            divider(p)
-            Text(verbatim: "\(L10n.t("status.terminals")): \(terminal.runningCount())")
-            divider(p)
-            Text(verbatim: "\(L10n.t("status.operations")): \(ops.operations.count)")
+            // Счётчики показываются, только когда есть что считать. Операции видны на значке в шапке.
+            if manager.connectedCount > 0 { Text(verbatim: "\(L10n.t("status.connections")): \(manager.connectedCount)") }
+            if terminal.runningCount() > 0 { Text(verbatim: "\(L10n.t("status.terminals")): \(terminal.runningCount())") }
         }
         .font(.caption)
         .foregroundColor(p.textSecondary)

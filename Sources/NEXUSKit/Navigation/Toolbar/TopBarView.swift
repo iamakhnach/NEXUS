@@ -55,10 +55,6 @@ struct TopBarView: View {
             .popover(isPresented: $showNotifications) {
                 NotificationsPopover(store: notifications, palette: p)
             }
-
-            iconButton("gearshape", help: L10n.t("topbar.settings"), badge: 0, p: p) {
-                app.selectedSection = .settings
-            }
         }
         .padding(.horizontal, 12)
         .frame(height: 40)
