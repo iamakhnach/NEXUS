@@ -61,6 +61,7 @@ struct NotificationSettingsView: View {
     @EnvironmentObject private var store: NotificationCenterStore
     @EnvironmentObject private var servers: ServerStore
     @EnvironmentObject private var themes: ThemeStore
+    @State private var expanded: Set<NotificationKind> = []
 
     var body: some View {
         let p = themes.palette
@@ -118,10 +119,21 @@ struct NotificationSettingsView: View {
     private func ruleRow(_ k: NotificationKind, _ p: Palette) -> some View {
         let rule = store.settings.rule(k)
         return VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: Binding(get: { rule.enabled }, set: { var r = rule; r.enabled = $0; store.settings.setRule(k, r) })) {
-                Label(k.title, systemImage: k.systemImage)
+            HStack(spacing: 10) {
+                Toggle(isOn: Binding(get: { rule.enabled }, set: { var r = rule; r.enabled = $0; store.settings.setRule(k, r) })) {
+                    Label(k.title, systemImage: k.systemImage)
+                }
+                // Пороги спрятаны: в строке виден только сам порог, остальное открывается по нажатию.
+                if k.hasThreshold && rule.enabled {
+                    Button { if expanded.contains(k) { expanded.remove(k) } else { expanded.insert(k) } } label: {
+                        HStack(spacing: 4) {
+                            Text(verbatim: L10n.t("notif.threshold", Int(rule.threshold), k.thresholdUnit)).font(.caption)
+                            Image(systemName: expanded.contains(k) ? "chevron.down" : "chevron.right").font(.caption2)
+                        }.foregroundColor(p.textSecondary).contentShape(Rectangle())
+                    }.buttonStyle(.plain).textSelection(.disabled)
+                }
             }
-            if k.hasThreshold && rule.enabled {
+            if k.hasThreshold && rule.enabled && expanded.contains(k) {
                 HStack(spacing: 12) {
                     Stepper(value: Binding(get: { rule.threshold }, set: { var r = rule; r.threshold = $0; store.settings.setRule(k, r) }), in: 1...(k == .cpuTemp || k == .gpuTemp ? 120 : 99), step: 1) {
                         Text(verbatim: L10n.t("notif.threshold", Int(rule.threshold), k.thresholdUnit)).font(.caption)
