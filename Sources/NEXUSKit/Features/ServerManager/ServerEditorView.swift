@@ -137,7 +137,8 @@ struct ServerEditorView: View {
             .scrollContentBackground(.hidden)
 
             VStack(alignment: .leading, spacing: 4) {
-                if loaded {
+                // В пустой новой форме замечания не показываются, пока в неё ничего не ввели.
+                if loaded && (existing != nil || !(name + host + username).isEmpty) {
                     ForEach(issues.prefix(3), id: \.self) { issue in
                         Label(issue, systemImage: "exclamationmark.triangle")
                             .font(.caption).foregroundColor(p.warning)

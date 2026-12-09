@@ -163,17 +163,23 @@ struct TerminalScreen: View {
             } label: { Image(systemName: "plus") }
                 .menuStyle(.borderlessButton).frame(width: 30)
                 .help(L10n.t("terminal.new.help"))
-            bar("rectangle.split.2x1", L10n.t("terminal.split.h")) { if let t = current { workspace.split(tab: t.id, axis: .horizontal) } }
-            bar("rectangle.split.1x2", L10n.t("terminal.split.v")) { if let t = current { workspace.split(tab: t.id, axis: .vertical) } }
-            bar("rectangle.badge.xmark", L10n.t("terminal.pane.close")) {
-                if let t = current { workspace.closePane(tab: t.id, pane: t.focusedPane) }
-            }
-            Divider().frame(height: 16)
+            Menu {
+                Button(L10n.t("terminal.split.h")) { if let t = current { workspace.split(tab: t.id, axis: .horizontal) } }
+                Button(L10n.t("terminal.split.v")) { if let t = current { workspace.split(tab: t.id, axis: .vertical) } }
+                Divider()
+                Button(L10n.t("terminal.pane.close")) { if let t = current { workspace.closePane(tab: t.id, pane: t.focusedPane) } }
+            } label: { Image(systemName: "rectangle.split.2x1") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 30)
+                .help(L10n.t("terminal.split.h"))
             bar("magnifyingglass", L10n.t("terminal.find")) { toggleFind() }
-            bar("textformat.size.smaller", L10n.t("terminal.font.smaller")) { workspace.adjustFont(by: -1) }
-            bar("textformat.size.larger", L10n.t("terminal.font.larger")) { workspace.adjustFont(by: 1) }
-            bar("arrow.up.left.and.arrow.down.right", L10n.t("terminal.fullscreen")) { NSApp.keyWindow?.toggleFullScreen(nil) }
-            bar("gearshape", L10n.t("terminal.settings")) { showSettings.toggle() }
+            Menu {
+                Button(L10n.t("terminal.font.larger")) { workspace.adjustFont(by: 1) }
+                Button(L10n.t("terminal.font.smaller")) { workspace.adjustFont(by: -1) }
+                Button(L10n.t("terminal.fullscreen")) { NSApp.keyWindow?.toggleFullScreen(nil) }
+                Divider()
+                Button(L10n.t("terminal.settings")) { showSettings = true }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 30)
                 .popover(isPresented: $showSettings) { TerminalSettings().environmentObject(workspace).environmentObject(themes) }
         }
         .padding(.horizontal, 8)

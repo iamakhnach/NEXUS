@@ -140,20 +140,14 @@ struct AIModelsTab: View {
                     if a.source == .manual { Text(L10n.t("ai.studio.models.manual")).font(.caption2).foregroundColor(p.textSecondary) }
                     if a.missing { Label(L10n.t("ai.studio.models.missing"), systemImage: "questionmark.folder").font(.caption).foregroundColor(p.warning) }
                     Spacer()
-                    Button { createInstance(a.id) } label: { Label(L10n.t("ai.studio.instances.create"), systemImage: "play.rectangle") }.disabled(a.missing)
+                    Button { createInstance(a.id) } label: { Label(L10n.t("ai.studio.instances.create"), systemImage: "play.rectangle") }.controlSize(.small).disabled(a.missing)
                     Menu {
                         Button(L10n.t("ai.studio.models.reread")) { Task { await reread(a) } }
                         Button(L10n.t("ai.studio.models.remove"), role: .destructive) { if let e = studio.removeArtifact(a.id) { message = e } }
                     } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
                 }
-                HStack(spacing: 18) {
-                    fact(L10n.t("ai.studio.models.size"), a.sizeBytes.map { Fmt.bytes($0) })
-                    fact(L10n.t("ai.studio.models.arch"), a.metadata?.architecture)
-                    fact(L10n.t("ai.studio.models.quant"), a.metadata?.quantization)
-                    fact(L10n.t("ai.studio.models.params"), a.metadata?.sizeLabel)
-                    fact(L10n.t("ai.studio.models.ctx"), a.metadata?.contextLength.map { String($0) })
-                    fact(L10n.t("ai.studio.models.modified"), a.modifiedAt.map { Fmt.dateTime($0) })
-                }
+                // Характеристики одной строкой: карточка низкая, и на экране помещается больше моделей.
+                Text(verbatim: summary(a)).font(.callout).foregroundColor(p.textSecondary).lineLimit(1).textSelection(.enabled)
                 Text(verbatim: a.path).font(.system(size: 11, design: .monospaced)).foregroundColor(p.textSecondary).textSelection(.enabled).lineLimit(2)
                 if let e = a.metadataError { Label(L10n.t("ai.studio.models.metaError", e), systemImage: "exclamationmark.triangle").font(.caption).foregroundColor(p.warning) }
                 if !used.isEmpty { Text(L10n.t("ai.studio.models.usedBy", used.map(\.name).joined(separator: ", "))).font(.caption).foregroundColor(p.textSecondary) }
@@ -161,11 +155,11 @@ struct AIModelsTab: View {
         }
     }
 
-    private func fact(_ k: String, _ v: String?) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(k).font(.caption2).foregroundColor(p.textSecondary)
-            Text(verbatim: v ?? Fmt.dash).font(.callout)
-        }
+    private func summary(_ a: AIModelArtifact) -> String {
+        [a.sizeBytes.map { Fmt.bytes($0) }, a.metadata?.architecture, a.metadata?.quantization, a.metadata?.sizeLabel,
+         a.metadata?.contextLength.map { "\(L10n.t("ai.studio.models.ctx")): \($0)" },
+         a.modifiedAt.map { "\(L10n.t("ai.studio.models.modified")): \(Fmt.dateTime($0))" }]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     private func scan() async {
