@@ -2706,8 +2706,6 @@
 "ai.search.settings.disabled" = "Веб-поиск выключен в общих настройках чата.";
 "ai.chat.global.cat.search" = "Веб-поиск";
 "ai.chat.global.kw.search" = "поиск интернет провайдер brave searxng tavily источники ключ домены";
-"ai.chat.autoscroll.on" = "Автопрокрутка включена: нажмите, чтобы отключить";
-"ai.chat.autoscroll.off" = "Автопрокрутка отключена: нажмите, чтобы включить";
 
 /* Экспорт и импорт */
 "ai.chat.export.head" = "Модель: %1$@ · экспорт: %2$@";

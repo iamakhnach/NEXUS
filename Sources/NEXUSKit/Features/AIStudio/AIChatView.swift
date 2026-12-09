@@ -107,13 +107,36 @@ public struct AIChatView: View {
 
     // MARK: Верхняя панель
 
+    /// Панель подстраивается под ширину: сначала с подписями, затем только значки, и лишь потом прокрутка.
     private var topBar: some View {
         let c = conv!
-        let servers = hub.serverProfiles
-        let eps = hub.endpoints(for: c.serverID)
         _ = chat.capabilityRevision
         return HStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                targetRow(c, compact: false)
+                targetRow(c, compact: true)
+                ScrollView(.horizontal, showsIndicators: false) { targetRow(c, compact: true) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if chat.branchLeaves().count > 1 {
+                Button { showBranches = true } label: { Image(systemName: "arrow.triangle.branch") }.buttonStyle(.borderless).help(L10n.t("ai.chat.branches.help"))
+                    .popover(isPresented: $showBranches) { BranchesView(chat: chat).environmentObject(themes) }
+            }
+            Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(.borderless).help(L10n.t("ai.chat.params"))
+            // Редкие действия — в меню. «Состав запроса» есть под полем ввода.
+            Menu {
+                Toggle(L10n.t("ai.chat.global.autoScroll"), isOn: Binding(get: { g.autoScroll }, set: { settings.settings.chat.autoScroll = $0 }))
+                Button(L10n.t("ai.chat.global.help")) { showGlobal = true }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L10n.t("ai.chat.more"))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+
+    private func targetRow(_ c: AIConversation, compact: Bool) -> some View {
+        let servers = hub.serverProfiles
+        let eps = hub.endpoints(for: c.serverID)
+        return HStack(spacing: 8) {
             Picker("", selection: Binding(get: { c.serverID }, set: { v in
                 var n = c; n.serverID = v
                 let first = hub.endpoints(for: v).first
@@ -122,7 +145,7 @@ public struct AIChatView: View {
             })) {
                 Text(L10n.t("ai.chat.pickServer")).tag(UUID?.none)
                 ForEach(servers) { Text(verbatim: $0.name).tag(Optional($0.id)) }
-            }.labelsHidden().frame(width: 120).help(L10n.t("ai.chat.server"))
+            }.labelsHidden().frame(maxWidth: compact ? 170 : 220).fixedSize().help(L10n.t("ai.chat.server"))
             Picker("", selection: Binding(get: { c.endpointID }, set: { v in
                 var n = c; n.endpointID = v
                 n.model = eps.first { $0.endpoint.id == v }?.endpoint.cachedModels.first ?? ""
@@ -130,35 +153,25 @@ public struct AIChatView: View {
             })) {
                 Text(L10n.t("ai.chat.pickEndpoint")).tag(String?.none)
                 ForEach(eps) { Text(verbatim: $0.endpoint.name).tag(Optional($0.endpoint.id)) }
-            }.labelsHidden().frame(width: 140).help(L10n.t("ai.chat.endpoint"))
+            }.labelsHidden().frame(maxWidth: compact ? 190 : 260).fixedSize().help(L10n.t("ai.chat.endpoint"))
             HStack(spacing: 4) {
                 TextField(L10n.t("ai.chat.model"), text: Binding(get: { c.model }, set: { var n = c; n.model = $0; chat.update(n) }))
-                    .textFieldStyle(.roundedBorder).frame(width: 140)
+                    .textFieldStyle(.roundedBorder).frame(width: compact ? 180 : 240).help(c.model)
                 Menu {
                     ForEach(models, id: \.self) { m in Button(m) { var n = c; n.model = m; chat.update(n) } }
                     if models.isEmpty { Text(L10n.t("ai.chat.noModelList")) }
                     Divider()
                     Button(L10n.t("ai.chat.reloadModels")) { Task { await loadModels(); await chat.refreshCapabilities(force: true) } }
-                } label: { Image(systemName: "chevron.down.circle") }.menuStyle(.borderlessButton).fixedSize().help(L10n.t("ai.chat.modelList"))
+                } label: { Image(systemName: "chevron.down.circle") }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L10n.t("ai.chat.modelList"))
             }
-            profileMenu(c)
-            reasoningMenu(c)
-            statusView
-            }.padding(.vertical, 1) }
-            Spacer(minLength: 0)
-            if chat.branchLeaves().count > 1 {
-                Button { showBranches = true } label: { Image(systemName: "arrow.triangle.branch") }.buttonStyle(.borderless).help(L10n.t("ai.chat.branches.help"))
-                    .popover(isPresented: $showBranches) { BranchesView(chat: chat).environmentObject(themes) }
-            }
-            Button { settings.settings.chat.autoScroll.toggle() } label: { Image(systemName: g.autoScroll ? "arrow.down.circle.fill" : "arrow.down.circle").foregroundColor(g.autoScroll ? p.accent : p.textSecondary) }.buttonStyle(.borderless).help(g.autoScroll ? L10n.t("ai.chat.autoscroll.on") : L10n.t("ai.chat.autoscroll.off"))
-            Button { showPreview = true } label: { Image(systemName: "doc.text.magnifyingglass") }.buttonStyle(.borderless).help(L10n.t("ai.chat.preview.help"))
-            Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }.buttonStyle(.borderless).help(L10n.t("ai.chat.params"))
-            Button { showGlobal = true } label: { Image(systemName: "gearshape") }.buttonStyle(.borderless).help(L10n.t("ai.chat.global.help"))
+            profileMenu(c, compact: compact)
+            reasoningMenu(c, compact: compact)
+            statusView(compact: compact)
         }
-        .padding(.horizontal, 14).padding(.vertical, 8).background(p.backgroundSecondary)
+        .padding(.vertical, 1)
     }
 
-    private func profileMenu(_ c: AIConversation) -> some View {
+    private func profileMenu(_ c: AIConversation, compact: Bool) -> some View {
         let current = chat.profiles.first { $0.id == c.profileID }
         return Menu {
             Button(L10n.t("ai.chat.profile.none")) { chat.requestProfileSwitch(to: nil) }
@@ -166,12 +179,15 @@ public struct AIChatView: View {
             ForEach(chat.profiles) { pr in Button((pr.id == c.profileID ? "✓ " : "") + pr.name) { chat.requestProfileSwitch(to: pr.id) } }
             Divider()
             Button(L10n.t("ai.chat.library.open")) { showLibrary = true }
-        } label: { Label(current?.name ?? L10n.t("ai.chat.profile.none"), systemImage: "person.crop.rectangle") }
-            .menuStyle(.borderlessButton).fixedSize().help(L10n.t("ai.chat.profile.help"))
+        } label: {
+            if compact { Image(systemName: "person.crop.rectangle") }
+            else { Label(current?.name ?? L10n.t("ai.chat.profile.none"), systemImage: "person.crop.rectangle") }
+        }
+            .menuStyle(.borderlessButton).fixedSize().help(L10n.t("ai.chat.profile.help") + "\n" + (current?.name ?? L10n.t("ai.chat.profile.none")))
     }
 
     /// Показываются только уровни, которые модель объявляет. Если управления рассуждением нет — пункт неактивен с пояснением.
-    private func reasoningMenu(_ c: AIConversation) -> some View {
+    private func reasoningMenu(_ c: AIConversation, compact: Bool) -> some View {
         let caps = chat.selectedCapabilities
         let cap = caps?.reasoning ?? .unsupported
         let r = chat.resolvedSettings(for: c).reasoning
@@ -186,9 +202,12 @@ public struct AIChatView: View {
                 Text(cap.basis.title)
             }
         } label: {
-            Label(label(r, cap), systemImage: "brain").foregroundColor(cap.isSupported ? p.text : p.textSecondary)
+            Group {
+                if compact { Image(systemName: "brain") }
+                else { Label(label(r, cap), systemImage: "brain") }
+            }.foregroundColor(cap.isSupported ? p.text : p.textSecondary)
         }
-        .menuStyle(.borderlessButton).fixedSize().help(cap.isSupported ? L10n.t("ai.chat.reasoning.help", cap.basis.title) : L10n.t("ai.chat.reasoning.unsupported"))
+        .menuStyle(.borderlessButton).fixedSize().help(label(r, cap) + "\n" + (cap.isSupported ? L10n.t("ai.chat.reasoning.help", cap.basis.title) : L10n.t("ai.chat.reasoning.unsupported")))
     }
 
     private func label(_ r: AIApplied<AIReasoningLevel?>, _ cap: AIReasoningCapability) -> String {
@@ -197,16 +216,16 @@ public struct AIChatView: View {
         return ChatLevel.title(l, cap.style)
     }
 
-    @ViewBuilder private var statusView: some View {
+    private func statusView(compact: Bool) -> some View {
         let cn = chat.connection
-        Button { Task { await chat.probeConnection() } } label: {
+        return Button { Task { await chat.probeConnection() } } label: {
             HStack(spacing: 5) {
                 if modelsStatus == .loading { ProgressView().controlSize(.mini) } else { Circle().fill(ChatConnectionBadge.color(cn.state, p)).frame(width: 8, height: 8) }
-                Text(ChatConnectionBadge.title(cn)).font(.caption).foregroundColor(p.textSecondary).lineLimit(1)
+                if !compact { Text(ChatConnectionBadge.title(cn)).font(.caption).foregroundColor(p.textSecondary).lineLimit(1) }
             }
         }
         .buttonStyle(.plain)
-        .help([cn.detail, cn.checkedAt.map { L10n.t("ai.chat.connection.last", Fmt.dateTime($0)) }, cn.modelCount.map { L10n.t("ai.chat.connection.models", $0) }, L10n.t("ai.chat.connection.check")].compactMap { $0 }.joined(separator: "\n"))
+        .help([ChatConnectionBadge.title(cn), cn.detail, cn.checkedAt.map { L10n.t("ai.chat.connection.last", Fmt.dateTime($0)) }, cn.modelCount.map { L10n.t("ai.chat.connection.models", $0) }, L10n.t("ai.chat.connection.check")].compactMap { $0 }.joined(separator: "\n"))
     }
 
     private func loadModels() async {
