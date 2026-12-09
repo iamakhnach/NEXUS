@@ -44,7 +44,6 @@ cp "$UNI_BIN" "$APP/Contents/MacOS/NEXUS"
 for bundle in "$BIN_DIR"/*.bundle; do
   [ -e "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
-[ -f assets/AppIcon.icns ] || swift scripts/make-icon.swift
 cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST

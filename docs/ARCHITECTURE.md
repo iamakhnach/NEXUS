@@ -249,7 +249,7 @@ scripts/test-sshd.sh stop /путь/к/каталогу
 
 ## Этап 10. Финализация
 
-**Иконка.** `scripts/make-icon.swift` рисует иконку (хаб с буквой N и пятью серверами-узлами) средствами AppKit и собирает `assets/AppIcon.icns`; в `make-app.sh` она копируется в приложение.
+**Иконка.** Окно терминала с приглашением `>_`, чёрный фон и салатовый `#BAFF83`. Векторный оригинал — `assets/AppIcon.svg`, готовый набор размеров — `assets/AppIcon.icns` (копируется в приложение в `make-app.sh`), картинка 1024×1024 — `assets/AppIcon-1024.png`.
 
 **Сборка.** `scripts/make-app.sh` — универсальный бинарник (arm64 + x86_64: две отдельные сборки и `lipo`, так как флаг `--arch` требует Xcode), `Info.plist` (версия из файла `VERSION`, иконка, категория «Утилиты», описание приложения, минимальная macOS 13), подпись Hardened Runtime с пустым списком entitlements (ad-hoc или `SIGN_IDENTITY`). `scripts/make-dmg.sh` — образ `build/NEXUS-<версия>.dmg` с ярлыком «Программы». `scripts/release.sh` — подпись Developer ID, образ, `notarytool`, `stapler`, `spctl`: требует учётных данных Apple (`SIGN_IDENTITY`, `NOTARY_PROFILE`) и в этой среде не выполнялся.
 
