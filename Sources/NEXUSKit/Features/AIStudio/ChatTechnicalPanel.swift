@@ -10,7 +10,7 @@ struct ChatTechnicalPanel: View {
     let message: AIChatMessage
     var g = AIChatGlobalSettings()
     @EnvironmentObject private var themes: ThemeStore
-    @State private var open = false
+    @State private var open = true
 
     private var p: Palette { themes.palette }
 

@@ -25,14 +25,14 @@ struct ChatInputArea: View {
             if !chat.draftAttachments.isEmpty { attachmentsRow }
             HStack(alignment: .bottom, spacing: 10) {
                 HStack(spacing: 10) {
-                    Button { pickFiles() } label: { Image(systemName: "paperclip") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.attach.hint"))
-                    templatesMenu
-                    searchMenu
-                    Button { showCompare = true } label: { Image(systemName: "rectangle.split.2x1") }.buttonStyle(.clickingBorderless).textSelection(.disabled).help(L10n.t("ai.chat.compare.help"))
+                    addMenu
+                    // Значок поиска появляется, только когда поиск включён.
+                    if chat.forceSearch || conv.map({ chat.effectiveSearchMode(for: $0) != .off }) == true { searchMenu }
                 }.frame(height: 28).padding(.bottom, 2)
                 ChatInputField(text: $chat.draft.text, enterSends: settings.settings.enterSends, sendKey: chat.global.hotkey(.send), newlineKey: chat.global.hotkey(.newline), textColor: NSColor(p.text)) { if !busy && !empty { chat.sendDraft() } }
                     .frame(height: CGFloat(lines) * 19 + 14)
                     .padding(.horizontal, 8).background(p.card).clipShape(RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(p.border))
+                    .help(settings.settings.enterSends ? L10n.t("ai.chat.enterHint.send") : L10n.t("ai.chat.enterHint.newline"))
                     .overlay(alignment: .topLeading) { if chat.draft.text.isEmpty { Text(L10n.t("ai.chat.placeholder")).font(.system(size: 14)).foregroundColor(p.textSecondary).padding(.leading, 14).padding(.top, 7).allowsHitTesting(false) } }
                 if busy {
                     Button { chat.stop() } label: { Image(systemName: "stop.fill").frame(width: 28, height: 28) }.buttonStyle(.clickingProminent).tint(p.error).help(L10n.t("ai.chat.stop"))
@@ -42,12 +42,12 @@ struct ChatInputArea: View {
             }
             if chat.isSearching { HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L10n.t("ai.search.searching")).font(.caption).foregroundColor(p.textSecondary); Spacer() } }
             if chat.shouldSuggestSummary { summaryBanner }
-            HStack(spacing: 10) {
-                Text(settings.settings.enterSends ? L10n.t("ai.chat.enterHint.send") : L10n.t("ai.chat.enterHint.newline")).font(.system(size: 10.5)).foregroundColor(p.textSecondary)
-                Spacer()
-                contextIndicator
-                if chat.global.confirmSend { Label(L10n.t("ai.chat.confirm.on"), systemImage: "checkmark.shield").font(.system(size: 10.5)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.confirm.help")) }
-                Button { showPreview = true } label: { Label(L10n.t("ai.chat.preview.button"), systemImage: "doc.text.magnifyingglass").font(.system(size: 10.5)) }.buttonStyle(.clickingBorderless).textSelection(.disabled)
+            if showContext || chat.global.confirmSend {
+                HStack(spacing: 10) {
+                    Spacer()
+                    if showContext { contextIndicator }
+                    if chat.global.confirmSend { Label(L10n.t("ai.chat.confirm.on"), systemImage: "checkmark.shield").font(.system(size: 10.5)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.confirm.help")) }
+                }
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 10).frame(maxWidth: 900).frame(maxWidth: .infinity)
@@ -76,28 +76,47 @@ struct ChatInputArea: View {
         Task { await chat.attachFiles(urls) }
     }
 
+    /// Заполнение контекста показывается, когда пора обращать на него внимание.
+    private var showContext: Bool { usage.map { $0.warn || ($0.fraction ?? 0) >= 0.5 } ?? false }
+
+    /// Всё, что добавляется к сообщению, — в одном меню.
+    private var addMenu: some View {
+        Menu {
+            Button { pickFiles() } label: { Label(L10n.t("ai.chat.attach.menu"), systemImage: "paperclip") }
+            templatesMenu
+            Menu(L10n.t("ai.chat.search.menu")) { searchItems }
+            Button { showCompare = true } label: { Label(L10n.t("ai.chat.compare.menu"), systemImage: "rectangle.split.2x1") }
+        } label: { Image(systemName: "plus.circle").font(.system(size: 17)) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L10n.t("ai.chat.add"))
+    }
+
     /// Веб-поиск: разовый запуск для следующего сообщения и режим для этого чата.
     private var searchMenu: some View {
         let mode = conv.map { chat.effectiveSearchMode(for: $0) } ?? .off
         let active = chat.forceSearch || mode != .off
         return Menu {
-            Button((chat.forceSearch ? "✓ " : "") + L10n.t("ai.search.menu.once")) { chat.forceSearch.toggle() }
-            Divider()
-            Text(L10n.t("ai.search.menu.mode")).font(.caption)
-            ForEach(AISearchMode.allCases) { m in
-                Button((mode == m ? "✓ " : "") + m.title) { chat.setSearchMode(m) }
-            }
-            Divider()
-            Text(L10n.t("ai.search.menu.hint")).font(.caption)
+            searchItems
         } label: { Image(systemName: "globe").foregroundColor(active ? p.accent : p.textSecondary) }
             .menuStyle(.borderlessButton).fixedSize()
             .help(chat.forceSearch ? L10n.t("ai.search.menu.onceOn") : (mode == .off ? L10n.t("ai.search.menu.help.off") : L10n.t("ai.search.menu.help.on", mode.title)))
     }
 
+    @ViewBuilder private var searchItems: some View {
+        let mode = conv.map { chat.effectiveSearchMode(for: $0) } ?? .off
+        Button((chat.forceSearch ? "✓ " : "") + L10n.t("ai.search.menu.once")) { chat.forceSearch.toggle() }
+        Divider()
+        Text(L10n.t("ai.search.menu.mode")).font(.caption)
+        ForEach(AISearchMode.allCases) { m in
+            Button((mode == m ? "✓ " : "") + m.title) { chat.setSearchMode(m) }
+        }
+        Divider()
+        Text(L10n.t("ai.search.menu.hint")).font(.caption)
+    }
+
     private var conv: AIConversation? { chat.selected }
 
     private var templatesMenu: some View {
-        Menu {
+        Menu(L10n.t("ai.chat.template.menu")) {
             let cats = Array(Set(chat.templates.map(\.category))).sorted()
             if chat.templates.isEmpty { Text(L10n.t("ai.chat.template.none")) }
             ForEach(cats, id: \.self) { cat in
@@ -107,7 +126,7 @@ struct ChatInputArea: View {
                     }
                 }
             }
-        } label: { Image(systemName: "text.badge.plus") }.menuStyle(.borderlessButton).fixedSize().help(L10n.t("ai.chat.template.menu"))
+        }
     }
 
     private var attachmentsRow: some View {

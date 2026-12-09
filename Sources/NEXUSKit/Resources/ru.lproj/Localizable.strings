@@ -1915,6 +1915,11 @@
 "ai.chat.server" = "Сервер";
 "ai.chat.endpoint" = "Endpoint";
 "ai.chat.model" = "Модель";
+"ai.chat.model.type" = "Ввести имя модели…";
+"ai.chat.add" = "Добавить к сообщению";
+"ai.chat.attach.menu" = "Прикрепить файл…";
+"ai.chat.search.menu" = "Веб-поиск";
+"ai.chat.compare.menu" = "Сравнить модели…";
 "ai.chat.modelList" = "Список моделей";
 "ai.chat.noModelList" = "Список моделей недоступен — введите идентификатор вручную";
 "ai.chat.reloadModels" = "Обновить список";
@@ -2400,7 +2405,7 @@
 "ai.chat.settings.level" = "Уровень рассуждения";
 "ai.chat.settings.levelsAvailable" = "Доступные уровни: %1$@ (%2$@).";
 "ai.chat.settings.reasoning.declare" = "Если модель всё же умеет управлять рассуждением, это можно объявить в настройках чата → «Модели».";
-"ai.chat.settings.showReasoning" = "Показывать рассуждение модели";
+"ai.chat.settings.showReasoning" = "Показывать рассуждение, пока модель думает";
 "ai.chat.settings.applied" = "применяется: %@";
 "ai.chat.settings.notSent" = "не отправляется";
 "ai.chat.settings.unavailableLevel" = "«%@» недоступен модели: не отправляется";

@@ -116,7 +116,7 @@ struct ChatSidebar: View {
                                 if unpin { Button { chat.setPinned(h.message.id, false); hits = hits } label: { Image(systemName: "pin.slash") }.buttonStyle(.clickingBorderless).textSelection(.disabled) }
                             }
                             Text(verbatim: h.snippet).font(.system(size: 11)).foregroundColor(p.textSecondary).lineLimit(3).multilineTextAlignment(.leading)
-                            Text(verbatim: [h.message.model, Fmt.dateTime(h.message.createdAt)].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 9.5)).foregroundColor(p.textSecondary)
+                            Text(verbatim: [h.message.model.map(ChatModelName.short), Fmt.dateTime(h.message.createdAt)].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 9.5)).foregroundColor(p.textSecondary)
                         }
                         .padding(7).frame(maxWidth: .infinity, alignment: .leading).background(p.card.opacity(0.7)).clipShape(RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
                     }.buttonStyle(.clickingPlain).textSelection(.disabled)
@@ -131,7 +131,7 @@ struct ChatSidebar: View {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: chat.displayTitle(c)).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
-                    Text(verbatim: [c.model, Fmt.dateTime(c.updatedAt)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: 10.5)).foregroundColor(p.textSecondary).lineLimit(1)
+                    Text(verbatim: ChatModelName.short(c.model)).font(.system(size: 10.5)).foregroundColor(p.textSecondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if chat.isGenerating(c.id) { ProgressView().controlSize(.mini) }
@@ -140,6 +140,7 @@ struct ChatSidebar: View {
             .background(selected ? p.selection : Color.clear).clipShape(RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
         }
         .buttonStyle(.clickingPlain).textSelection(.disabled)
+        .help([c.model, Fmt.dateTime(c.updatedAt)].filter { !$0.isEmpty }.joined(separator: "\n"))
         .contextMenu {
             Button(L10n.t("ai.chat.rename")) { renameText = chat.displayTitle(c); renaming = c.id }
             CopyMenuItem(title: L10n.t("copy.chatTitle"), value: chat.displayTitle(c))

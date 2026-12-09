@@ -17,6 +17,8 @@ struct ChatMessageRow: View {
     @State private var editing = false
     @State private var editText = ""
     @State private var showReasoning: Bool?
+    @State private var hovering = false
+    @State private var showTech = false
 
     private var p: Palette { themes.palette }
     private var a: AIChatAppearance { g.appearance }
@@ -24,6 +26,8 @@ struct ChatMessageRow: View {
     var body: some View {
         Group { if message.role == .user { userRow } else { assistantRow } }
             .opacity(message.excluded ? 0.55 : 1)
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
             .id(message.id)
     }
 
@@ -75,7 +79,7 @@ struct ChatMessageRow: View {
                 }
                 HStack(spacing: 8) {
                     flags
-                    if let t = timeText { Text(verbatim: t).font(.system(size: 10.5)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.time.sent")) }
+                    if let t = timeText { Text(verbatim: t).font(.system(size: 10.5)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.time.sent")).opacity(hovering ? 1 : 0) }
                     variantNav
                     HStack(spacing: 8) {
                         CopyButton(text: message.content)
@@ -87,7 +91,7 @@ struct ChatMessageRow: View {
                             Divider()
                             Button(L10n.t("ai.chat.deleteMessage.help"), role: .destructive) { chat.deleteMessage(message.id) }.disabled(busy)
                         } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize().help(L10n.t("ai.chat.more"))
-                    }
+                    }.opacity(hovering ? 1 : 0)
                 }.frame(minHeight: 20)
             }
         }
@@ -137,10 +141,10 @@ struct ChatMessageRow: View {
     private var assistantRow: some View {
         VStack(alignment: .leading, spacing: a.compact ? 3 : 6) {
             HStack(spacing: 8) {
-                if let m = message.model, !m.isEmpty { Text(verbatim: m).font(.system(size: 11, weight: .medium)).foregroundColor(p.textSecondary) }
+                if let m = message.model, !m.isEmpty { Text(verbatim: ChatModelName.short(m)).font(.system(size: 11, weight: .medium)).foregroundColor(p.textSecondary).help(m) }
                 if message.meta?.compareGroup != nil { Text(L10n.t("ai.chat.compare.badge")).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1).background(p.accent.opacity(0.2)).clipShape(Capsule()) }
                 flags
-                if let t = timeText { Text(verbatim: t).font(.system(size: 10.5)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.time.started")) }
+                if let t = timeText { Text(verbatim: t).font(.system(size: 10.5)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.time.started")).opacity(hovering ? 1 : 0) }
                 variantNav
             }
             reasoningBlock
@@ -157,8 +161,8 @@ struct ChatMessageRow: View {
             if message.status == .partial && message.error == nil { Label(message.status.title, systemImage: "exclamationmark.triangle").font(.caption).foregroundColor(p.warning) }
             if let src = message.meta?.sources, !src.isEmpty { ChatSourcesView(sources: src, answer: message.content) }
             if let n = message.meta?.searchNote, message.meta?.sources.isEmpty != false { Label(n, systemImage: "magnifyingglass").font(.caption).foregroundColor(p.warning) }
-            if message.status != .streaming { ChatTechnicalPanel(message: message, g: g) }
             actionBar
+            if showTech && message.status != .streaming { ChatTechnicalPanel(message: message, g: g) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -166,14 +170,15 @@ struct ChatMessageRow: View {
     /// Рассуждение показывается отдельно от ответа и только то, что модель прислала в отдельном поле. Из обычного текста оно не извлекается.
     @ViewBuilder private var reasoningBlock: some View {
         if !message.reasoning.isEmpty {
-            let visible = showReasoning ?? g.showReasoning
+            // Раскрыто, только пока модель думает; после ответа сворачивается.
+            let visible = showReasoning ?? (g.showReasoning && message.status == .streaming && message.content.isEmpty)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
                     Button { showReasoning = !visible } label: {
                         Label(visible ? L10n.t("ai.chat.reasoning.hide") : L10n.t("ai.chat.reasoning.show"), systemImage: visible ? "chevron.down" : "chevron.right").font(.caption)
                     }.buttonStyle(.clickingPlain).textSelection(.disabled).foregroundColor(p.textSecondary)
                     // Копируется рассуждение целиком, даже когда блок свёрнут.
-                    CopyButton(text: message.reasoning).font(.caption).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.reasoning.copy"))
+                    CopyButton(text: message.reasoning).font(.caption).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.reasoning.copy")).opacity(hovering || visible ? 1 : 0)
                 }
                 if visible {
                     SelectableText(attributed: AttrCache.get("r|\(style.cacheKey)|" + message.reasoning) {
@@ -191,7 +196,6 @@ struct ChatMessageRow: View {
     @ViewBuilder private var actionBar: some View {
         if message.status != .streaming {
             HStack(spacing: 10) {
-                if let s = statsText { Text(verbatim: s).font(.system(size: 11)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.stats.help")) }
                 HStack(spacing: 8) {
                     if !message.content.isEmpty { CopyButton(text: message.content) }
                     iconButton("quote.opening", L10n.t("ai.chat.quote.whole"), disabled: message.content.isEmpty) { chat.addQuote(message.content, from: message.id) }
@@ -201,7 +205,7 @@ struct ChatMessageRow: View {
                     Menu {
                         Button(L10n.t("ai.chat.regenerate.same")) { chat.regenerate(message.id) }.disabled(busy)
                         if !modelChoices.isEmpty {
-                            Menu(L10n.t("ai.chat.regenerate.other")) { ForEach(modelChoices, id: \.self) { r in Button(r.model) { chat.regenerate(message.id, model: r) } } }.disabled(busy)
+                            Menu(L10n.t("ai.chat.regenerate.other")) { ForEach(modelChoices, id: \.self) { r in Button(ChatModelName.short(r.model)) { chat.regenerate(message.id, model: r) } } }.disabled(busy)
                         }
                         if !message.content.isEmpty && (message.status != .complete || finishedByLength) { Button(L10n.t("ai.chat.continue")) { chat.continueGeneration(message.id) }.disabled(busy) }
                         Divider()
@@ -215,7 +219,11 @@ struct ChatMessageRow: View {
                         Divider()
                         Button(L10n.t("ai.chat.deleteMessage.help"), role: .destructive) { chat.deleteMessage(message.id) }.disabled(busy)
                     } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize().help(L10n.t("ai.chat.more"))
-                }
+                    iconButton(showTech ? "info.circle.fill" : "info.circle", L10n.t("ai.chat.tech.title")) { showTech.toggle() }
+                }.opacity(hovering || isLast || showTech ? 1 : 0)
+                if let s = statsText { Text(verbatim: s).font(.system(size: 11)).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.stats.help")).opacity(hovering ? 1 : 0) }
+                // Обрыв по длине виден всегда: это не служебная цифра.
+                if finishedByLength && !hovering { Text(L10n.t("ai.chat.finish.length")).font(.system(size: 11)).foregroundColor(p.warning) }
             }.frame(minHeight: 24)
         }
     }
