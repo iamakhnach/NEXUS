@@ -13,6 +13,7 @@ struct ChatSettingsSheet: View {
     @EnvironmentObject private var themes: ThemeStore
 
     private var p: Palette { themes.palette }
+    @State private var unfolded: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -37,18 +38,32 @@ struct ChatSettingsSheet: View {
         .padding(18).frame(width: 640, height: 680)
     }
 
-    private func group<C: View>(_ title: String, hint: String? = nil, reset: (() -> Void)? = nil, @ViewBuilder _ content: () -> C) -> some View {
-        CardView {
+    /// Карточка раздела. Пояснение — в подсказке у значка рядом с названием; редкие разделы свёрнуты.
+    private func group<C: View>(_ title: String, hint: String? = nil, folded: Bool = false, reset: (() -> Void)? = nil, @ViewBuilder _ content: () -> C) -> some View {
+        let open = !folded || unfolded.contains(title)
+        return CardView {
             VStack(alignment: .leading, spacing: 8) {
-                HStack { Text(title).font(.callout.weight(.semibold)); Spacer(); if let reset { Button(L10n.t("ai.chat.settings.reset")) { reset() }.buttonStyle(.borderless).textSelection(.disabled).font(.caption) } }
-                if let hint { Text(hint).font(.caption).foregroundColor(p.textSecondary).fixedSize(horizontal: false, vertical: true) }
-                content()
+                HStack(spacing: 6) {
+                    if folded {
+                        Button { if open { unfolded.remove(title) } else { unfolded.insert(title) } } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption2).foregroundColor(p.textSecondary).frame(width: 10)
+                                Text(title).font(.callout.weight(.semibold))
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain).textSelection(.disabled)
+                    } else { Text(title).font(.callout.weight(.semibold)) }
+                    if let hint { Image(systemName: "info.circle").font(.caption).foregroundColor(p.textSecondary).help(hint).accessibilityLabel(hint) }
+                    Spacer()
+                    if let reset { Button(L10n.t("ai.chat.settings.reset")) { reset() }.buttonStyle(.borderless).textSelection(.disabled).font(.caption) }
+                }
+                if open { content() }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func sourceTag(_ s: AISettingSource) -> some View {
-        Text(s.title).font(.system(size: 10)).padding(.horizontal, 5).padding(.vertical, 1).background(p.border.opacity(0.4)).clipShape(Capsule()).foregroundColor(p.textSecondary)
+    /// Что применяется сейчас; из какого слоя взято значение — в подсказке.
+    private func appliedText(_ text: String, _ source: AISettingSource?) -> some View {
+        Text(text).font(.caption).foregroundColor(p.textSecondary).help(source?.title ?? "")
     }
 
     // MARK: Профиль
@@ -115,16 +130,14 @@ struct ChatSettingsSheet: View {
                         Text(L10n.t("ai.chat.settings.inherit")).tag(AIReasoningLevel?.none)
                         ForEach(cap.levels) { Text(ChatLevel.title($0, cap.style)).tag(Optional($0)) }
                     }.labelsHidden().frame(width: 200)
-                    Text(appliedReasoning(r.reasoning, cap)).font(.caption).foregroundColor(p.textSecondary)
-                    sourceTag(r.reasoning.source)
+                    appliedText(appliedReasoning(r.reasoning, cap), r.reasoning.source)
                 }
                 Text(L10n.t("ai.chat.settings.levelsAvailable", cap.levels.map { ChatLevel.title($0, cap.style) }.joined(separator: ", "), cap.basis.title)).font(.caption).foregroundColor(p.textSecondary)
             } else {
                 Label(L10n.t("ai.chat.reasoning.unsupported"), systemImage: "nosign").font(.callout).foregroundColor(p.textSecondary)
                 Text(L10n.t("ai.chat.settings.reasoning.declare")).font(.caption).foregroundColor(p.textSecondary)
             }
-            Toggle(L10n.t("ai.chat.settings.showReasoning"), isOn: Binding(get: { r.showReasoning.value }, set: { var n = c; n.overrides.showReasoning = $0; chat.update(n) })).toggleStyle(.checkbox)
-            HStack { Text(L10n.t("ai.chat.settings.appliedFrom")).font(.caption).foregroundColor(p.textSecondary); sourceTag(r.showReasoning.source) }
+            Toggle(L10n.t("ai.chat.settings.showReasoning"), isOn: Binding(get: { r.showReasoning.value }, set: { var n = c; n.overrides.showReasoning = $0; chat.update(n) })).toggleStyle(.checkbox).help(r.showReasoning.source.title)
         }
     }
 
@@ -154,8 +167,7 @@ struct ChatSettingsSheet: View {
                 ForEach(langs) { Text($0.name).tag($0.code) }
                 if let cur = current, !langs.contains(where: { $0.code == cur }) { Text(cur).tag(cur) }
             }.labelsHidden().frame(width: 200)
-            Text(L10n.t("ai.chat.settings.applied", langs.first { $0.code == applied.value }?.name ?? applied.value)).font(.caption).foregroundColor(p.textSecondary)
-            sourceTag(applied.source)
+            appliedText(L10n.t("ai.chat.settings.applied", langs.first { $0.code == applied.value }?.name ?? applied.value), applied.source)
         }
     }
 
@@ -188,12 +200,11 @@ struct ChatSettingsSheet: View {
                 if field { TextField("", value: Binding(get: { Int(v) }, set: { set(Double($0)) }), format: .number.grouping(.never)).textFieldStyle(.roundedBorder).frame(width: 130) }
                 else {
                     Slider(value: Binding(get: { v }, set: { set(integer ? $0.rounded() : (($0 / step).rounded() * step)) }), in: range).frame(width: 160)
-                    Text(verbatim: integer ? String(Int(v)) : String(format: "%.2f", v)).font(.caption.monospacedDigit()).frame(width: 52, alignment: .leading)
+                    Text(verbatim: integer ? String(Int(v)) : String(format: "%.2f", v)).font(.caption.monospacedDigit()).frame(width: 52, alignment: .leading).help(source?.title ?? "")
                 }
             } else if supported {
-                Text(applied.map { L10n.t("ai.chat.settings.applied", integer ? String(Int($0)) : String(format: "%.2f", $0)) } ?? L10n.t("ai.chat.settings.serverDefault")).font(.caption).foregroundColor(p.textSecondary)
+                appliedText(applied.map { L10n.t("ai.chat.settings.applied", integer ? String(Int($0)) : String(format: "%.2f", $0)) } ?? L10n.t("ai.chat.settings.serverDefault"), source)
             }
-            if let s = source, supported { sourceTag(s) }
             if !supported { Label(L10n.t("ai.chat.settings.unsupportedParam"), systemImage: "nosign").font(.caption).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.settings.unsupportedParam.help")) }
             Spacer()
         }
@@ -208,8 +219,7 @@ struct ChatSettingsSheet: View {
                     let parts = v.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                     n.params.stop = parts.isEmpty ? nil : parts
                     chat.update(n)
-                })).textFieldStyle(.roundedBorder)
-                if let s = source { sourceTag(s) }
+                })).textFieldStyle(.roundedBorder).help(source?.title ?? "")
             } else { Label(L10n.t("ai.chat.settings.unsupportedParam"), systemImage: "nosign").font(.caption).foregroundColor(p.textSecondary).help(L10n.t("ai.chat.settings.unsupportedParam.help")) }
         }
     }
@@ -217,7 +227,7 @@ struct ChatSettingsSheet: View {
     // MARK: Веб-поиск
 
     private func searchSection(_ c: AIConversation, _ r: AIResolvedChatSettings) -> some View {
-        group(L10n.t("ai.search.settings.chat"), hint: L10n.t("ai.search.settings.chat.hint"), reset: c.overrides.searchMode == nil ? nil : { var n = c; n.overrides.searchMode = nil; chat.update(n) }) {
+        group(L10n.t("ai.search.settings.chat"), hint: L10n.t("ai.search.settings.chat.hint"), folded: true, reset: c.overrides.searchMode == nil ? nil : { var n = c; n.overrides.searchMode = nil; chat.update(n) }) {
             if !chat.global.searchAllowed { Label(L10n.t("ai.search.settings.disabled"), systemImage: "nosign").font(.callout).foregroundColor(p.warning) }
             HStack {
                 Text(L10n.t("ai.search.mode")).frame(width: 170, alignment: .leading)
@@ -225,8 +235,7 @@ struct ChatSettingsSheet: View {
                     Text(L10n.t("ai.chat.settings.inherit")).tag(AISearchMode?.none)
                     ForEach(AISearchMode.allCases) { Text($0.title).tag(Optional($0)) }
                 }.labelsHidden().frame(width: 240)
-                Text(L10n.t("ai.chat.settings.applied", chat.effectiveSearchMode(for: c).title)).font(.caption).foregroundColor(p.textSecondary)
-                sourceTag(r.searchMode.source)
+                appliedText(L10n.t("ai.chat.settings.applied", chat.effectiveSearchMode(for: c).title), r.searchMode.source)
             }
         }
     }
@@ -234,7 +243,7 @@ struct ChatSettingsSheet: View {
     // MARK: Закреплённая информация
 
     private func infoSection(_ c: AIConversation) -> some View {
-        group(L10n.t("ai.chat.settings.info"), hint: L10n.t("ai.chat.settings.info.hint"), reset: c.infoText.isEmpty && !c.infoInContext ? nil : { var n = c; n.infoText = ""; n.infoInContext = false; chat.update(n) }) {
+        group(L10n.t("ai.chat.settings.info"), hint: L10n.t("ai.chat.settings.info.hint"), folded: true, reset: c.infoText.isEmpty && !c.infoInContext ? nil : { var n = c; n.infoText = ""; n.infoInContext = false; chat.update(n) }) {
             TextEditor(text: Binding(get: { c.infoText }, set: { var n = c; n.infoText = $0; chat.update(n) })).font(.system(size: 12)).frame(height: 80)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(p.border))
             Toggle(L10n.t("ai.chat.settings.info.include"), isOn: Binding(get: { c.infoInContext }, set: { var n = c; n.infoInContext = $0; chat.update(n) })).toggleStyle(.checkbox)
@@ -248,7 +257,7 @@ struct ChatSettingsSheet: View {
 
     private func contextSection(_ c: AIConversation) -> some View {
         let r = chat.resolvedSettings(for: c)
-        return group(L10n.t("ai.chat.settings.context"), hint: L10n.t("ai.chat.settings.context.hint")) {
+        return group(L10n.t("ai.chat.settings.context"), hint: L10n.t("ai.chat.settings.context.hint"), folded: true) {
             HStack {
                 Button(L10n.t("ai.chat.context.new")) { chat.startNewContext() }.help(L10n.t("ai.chat.context.new.help"))
                 Button(L10n.t("ai.chat.context.restore")) { chat.restoreContext() }.disabled(c.contextResetAfterID == nil)
