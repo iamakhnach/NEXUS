@@ -2,21 +2,21 @@ import AppKit
 
 /// Короткие звуки приложения.
 ///
-/// Параметры взяты из бесплатного набора bencho.dev/sounds (лицензия MIT, © 2026 Lorenzo Cabra;
-/// звук Beacon восстановлен по cuelume, MIT, © 2026 Daniel Belyi) — см. docs/THIRD_PARTY.md.
-/// Файлов нет: сигнал синтезируется при первом проигрывании.
+/// Paid, Landed, Plop и Beacon взяты из бесплатного набора bencho.dev/sounds (лицензия MIT, © 2026 Lorenzo Cabra;
+/// Beacon восстановлен по cuelume, MIT, © 2026 Daniel Belyi) — см. docs/THIRD_PARTY.md.
+/// Звуки ошибки и отключения — свои. Файлов нет: сигнал синтезируется при первом проигрывании.
 public enum AppSound: String, CaseIterable, Sendable {
     /// Paid: задача выполнена.
     case success
-    /// Bump: ошибка.
+    /// Грустное «уа-уа-уаа»: ошибка.
     case error
     /// Beacon: превышен порог, нужно внимание.
     case alert
-    /// Hail: сервер подключён.
+    /// Landed (взлёт и перелив вверх): сервер подключён.
     case connected
-    /// Hush: сервер отключён.
+    /// Перелив вниз: сервер отключён.
     case disconnected
-    /// Wisp: нажатие кнопки или переключателя.
+    /// Plop (пузырёк): нажатие кнопки или переключателя.
     case tap
 
     struct Note {
@@ -30,6 +30,10 @@ public enum AppSound: String, CaseIterable, Sendable {
         /// Шум через фильтр низких частот на частоте `hz` вместо тона.
         var noise = false
         var q: Double = 1
+        /// Треугольная волна вместо синуса: звучит ярче.
+        var triangle = false
+        /// За сколько миллисекунд высота доходит до `to`; nil — за всю длительность.
+        var glide: Double?
     }
 
     var notes: [Note] {
@@ -38,7 +42,10 @@ public enum AppSound: String, CaseIterable, Sendable {
             Note(hz: 587, ms: 170, gain: 0.05, cut: 2600, atk: 5),
             Note(hz: 880, ms: 460, gain: 0.046, cut: 2800, atk: 6, at: 95),
             Note(hz: 1760, ms: 300, gain: 0.009, atk: 8, at: 100)]
-        case .error: return [Note(hz: 208, to: 165, ms: 120, gain: 0.03, cut: 520, atk: 10)]
+        case .error: return [
+            Note(hz: 392, to: 370, ms: 170, gain: 0.05, cut: 1500, atk: 12, triangle: true),
+            Note(hz: 349, to: 330, ms: 170, gain: 0.05, cut: 1400, atk: 12, at: 185, triangle: true),
+            Note(hz: 311, to: 208, ms: 480, gain: 0.056, cut: 1300, atk: 20, at: 370, triangle: true)]
         case .alert: return [
             Note(hz: 2500, ms: 5, gain: 0.029, atk: 1, noise: true, q: -3),
             Note(hz: 880, ms: 602, gain: 0.026, atk: 3),
@@ -47,9 +54,21 @@ public enum AppSound: String, CaseIterable, Sendable {
             Note(hz: 882, ms: 573, gain: 0.014, atk: 3),
             Note(hz: 1318.51, ms: 562, gain: 0.02, atk: 3),
             Note(hz: 3639.1, ms: 264, gain: 0.0059, atk: 3)]
-        case .connected: return [Note(hz: 392, ms: 360, gain: 0.051, cut: 560, atk: 90)]
-        case .disconnected: return [Note(hz: 330, to: 247, ms: 88, gain: 0.03, cut: 720, atk: 8)]
-        case .tap: return [Note(hz: 660, to: 720, ms: 38, gain: 0.028, atk: 4)]
+        case .connected: return [
+            Note(hz: 330, to: 620, ms: 120, gain: 0.018, cut: 1400, atk: 30, triangle: true),
+            Note(hz: 784, ms: 120, gain: 0.04, cut: 2600, atk: 4, at: 70),
+            Note(hz: 1047, ms: 130, gain: 0.04, cut: 2800, atk: 4, at: 140),
+            Note(hz: 1319, ms: 520, gain: 0.044, cut: 3000, atk: 5, at: 210),
+            Note(hz: 2638, ms: 320, gain: 0.007, atk: 8, at: 215)]
+        case .disconnected: return [
+            Note(hz: 1047, ms: 110, gain: 0.034, cut: 2600, atk: 4),
+            Note(hz: 784, ms: 120, gain: 0.034, cut: 2400, atk: 4, at: 80),
+            Note(hz: 523, to: 330, ms: 300, gain: 0.038, cut: 1800, atk: 6, at: 160)]
+        // Щелчок звучит часто, поэтому тише остальных.
+        case .tap: return [
+            Note(hz: 480, to: 300, ms: 23, gain: 0.032, atk: 1, glide: 18),
+            Note(hz: 600, to: 900, ms: 61, gain: 0.0075, atk: 12, glide: 40),
+            Note(hz: 960, to: 600, ms: 18, gain: 0.008, atk: 1, glide: 18)]
         }
     }
 
@@ -77,8 +96,9 @@ public enum AppSound: String, CaseIterable, Sendable {
                     seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
                     x = noiseFilter.process(Double(seed % 20_001) / 10_000 - 1)
                 } else {
-                    x = sin(phase)
-                    let hz = n.to.map { n.hz * pow($0 / n.hz, t / duration) } ?? n.hz
+                    x = n.triangle ? 2 / .pi * asin(sin(phase)) : sin(phase)
+                    let glide = n.glide.map { $0 / 1000 } ?? duration
+                    let hz = n.to.map { n.hz * pow($0 / n.hz, min(1, t / glide)) } ?? n.hz
                     phase += 2 * .pi * hz / rate
                 }
                 if cut != nil { x = cut!.process(x) }
