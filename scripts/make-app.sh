@@ -63,12 +63,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key><string>ru</string>
   <key>CFBundleLocalizations</key><array><string>ru</string></array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSLocalNetworkUsageDescription</key><string>NEXUS подключается к API моделей в локальной сети.</string>
-  <key>NSHumanReadableCopyright</key><string>NEXUS ${VERSION}</string>
+  <key>NSHumanReadableCopyright</key><string>NEXUS — управление Linux-серверами по SSH и локальными моделями ИИ</string>
+  <key>CFBundleGetInfoString</key><string>NEXUS ${VERSION} — управление Linux-серверами по SSH и локальными моделями ИИ</string>
 </dict>
 </plist>
 PLIST

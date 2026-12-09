@@ -251,7 +251,7 @@ scripts/test-sshd.sh stop /путь/к/каталогу
 
 **Иконка.** `scripts/make-icon.swift` рисует иконку (хаб с буквой N и пятью серверами-узлами) средствами AppKit и собирает `assets/AppIcon.icns`; в `make-app.sh` она копируется в приложение.
 
-**Сборка.** `scripts/make-app.sh` — универсальный бинарник (arm64 + x86_64: две отдельные сборки и `lipo`, так как флаг `--arch` требует Xcode), `Info.plist` (версия из файла `VERSION`, иконка, категория, минимальная macOS 13), подпись Hardened Runtime с пустым списком entitlements (ad-hoc или `SIGN_IDENTITY`). `scripts/make-dmg.sh` — образ `build/NEXUS-<версия>.dmg` с ярлыком «Программы». `scripts/release.sh` — подпись Developer ID, образ, `notarytool`, `stapler`, `spctl`: требует учётных данных Apple (`SIGN_IDENTITY`, `NOTARY_PROFILE`) и в этой среде не выполнялся.
+**Сборка.** `scripts/make-app.sh` — универсальный бинарник (arm64 + x86_64: две отдельные сборки и `lipo`, так как флаг `--arch` требует Xcode), `Info.plist` (версия из файла `VERSION`, иконка, категория «Утилиты», описание приложения, минимальная macOS 13), подпись Hardened Runtime с пустым списком entitlements (ad-hoc или `SIGN_IDENTITY`). `scripts/make-dmg.sh` — образ `build/NEXUS-<версия>.dmg` с ярлыком «Программы». `scripts/release.sh` — подпись Developer ID, образ, `notarytool`, `stapler`, `spctl`: требует учётных данных Apple (`SIGN_IDENTITY`, `NOTARY_PROFILE`) и в этой среде не выполнялся.
 
 **Аудит безопасности.** См. `docs/SECURITY.md`: таблица требований ТЗ с подтверждающими проверками, найденные и исправленные замечания, остаточные риски. Проверки `SecurityChecks.swift` входят в общий прогон.
 
