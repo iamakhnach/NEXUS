@@ -4,6 +4,15 @@ import NEXUSKit
 setvbuf(stdout, nil, _IOLBF, 0)
 signal(SIGPIPE, SIG_IGN)
 
+if CommandLine.arguments.dropFirst() == ["--terminal-graphics"] {
+    await runLocalTerminalGraphicsChecks()
+    if let dir = ProcessInfo.processInfo.environment["NEXUS_TEST_SSH_DIR"] {
+        await runTerminalIntegration(fixtureDir: dir, graphicsOnly: true)
+    }
+    print("\nПроверок: \(total), ошибок: \(failures)")
+    exit(failures == 0 ? 0 : 1)
+}
+
 await runUnitChecks()
 await runSSHUnitChecks()
 await runMonitoringChecks()
@@ -11,6 +20,7 @@ await runDashboardChecks()
 await runAgentChecks()
 await runMetricsChecks()
 await runTerminalChecks()
+await runLocalTerminalGraphicsChecks()
 await runSFTPChecks()
 await runAdminChecks()
 await runAutomationChecks()

@@ -76,16 +76,6 @@ public struct NEXUSApplication: App {
         _terminal = StateObject(wrappedValue: workspace)
     }
 
-    /// Действия меню «Терминал» работают, когда открыт раздел «Терминал» и выбран сервер.
-    private func terminalAction(_ body: (UUID) -> Void) {
-        guard appState.selectedSection == .terminal, let id = appState.selectedServerID else { return }
-        body(id)
-    }
-
-    private func terminalTab(_ body: (TerminalTabState) -> Void) {
-        terminalAction { id in if let t = terminal.selectedTab(for: id) { body(t) } }
-    }
-
     public var body: some Scene {
         WindowGroup(L10n.t("app.name")) {
             MainWindowView()
@@ -128,34 +118,7 @@ public struct NEXUSApplication: App {
                 Button(L10n.t("menu.palette")) { appState.togglePalette() }
                     .keyboardShortcut("k", modifiers: .command)
             }
-            CommandMenu(L10n.t("menu.terminal")) {
-                Button(L10n.t("terminal.new")) { terminalAction { id in _ = terminal.openTab(server: id) } }
-                    .keyboardShortcut("t", modifiers: .command)
-                Button(L10n.t("terminal.tab.close")) { terminalAction { id in if let t = terminal.selectedTab(for: id) { terminal.closeTab(t.id) } } }
-                    .keyboardShortcut("w", modifiers: [.command, .shift])
-                Divider()
-                Button(L10n.t("terminal.split.h")) { terminalTab { terminal.split(tab: $0.id, axis: .horizontal) } }
-                    .keyboardShortcut("d", modifiers: .command)
-                Button(L10n.t("terminal.split.v")) { terminalTab { terminal.split(tab: $0.id, axis: .vertical) } }
-                    .keyboardShortcut("d", modifiers: [.command, .shift])
-                Button(L10n.t("terminal.pane.close")) { terminalTab { terminal.closePane(tab: $0.id, pane: $0.focusedPane) } }
-                    .keyboardShortcut("w", modifiers: [.command, .option])
-                Button(L10n.t("terminal.pane.next")) { terminalTab { terminal.cycleFocus(tab: $0.id, forward: true) } }
-                    .keyboardShortcut("]", modifiers: .command)
-                Button(L10n.t("terminal.pane.prev")) { terminalTab { terminal.cycleFocus(tab: $0.id, forward: false) } }
-                    .keyboardShortcut("[", modifiers: .command)
-                Divider()
-                Button(L10n.t("terminal.find")) {
-                    terminalTab { t in
-                        if let pane = terminal.pane(t.focusedPane, tab: t.id) { pane.findVisible.toggle(); if !pane.findVisible { pane.clearFind() } }
-                    }
-                }
-                .keyboardShortcut("f", modifiers: .command)
-                Button(L10n.t("terminal.font.larger")) { terminal.adjustFont(by: 1) }.keyboardShortcut("=", modifiers: .command)
-                Button(L10n.t("terminal.font.smaller")) { terminal.adjustFont(by: -1) }.keyboardShortcut("-", modifiers: .command)
-                Button(L10n.t("terminal.fullscreen")) { NSApp.keyWindow?.toggleFullScreen(nil) }
-                    .keyboardShortcut("f", modifiers: [.command, .control])
-            }
+            TerminalCommands(workspace: terminal, sshServerID: appState.selectedSection == .terminal ? appState.selectedServerID : nil)
             CommandMenu(L10n.t("menu.commands")) {
                 ForEach(commandLibrary.commands.filter { $0.hotkey?.count == 1 }) { c in
                     Button(c.name) {
@@ -189,6 +152,71 @@ public struct NEXUSApplication: App {
                 .environmentObject(hub)
         }
         .defaultSize(width: 1000, height: 720)
+        Window(L10n.t("terminal.local"), id: "local-terminal") {
+            TerminalScreen(serverID: TerminalWorkspace.localID)
+                .environmentObject(terminal)
+                .environmentObject(themes)
+                .buttonStyle(.clicking)
+                .preferredColorScheme(themes.current.isDark ? .dark : .light)
+                .focusedSceneValue(\.terminalServerID, TerminalWorkspace.localID)
+        }
+        .defaultSize(width: 840, height: 520)
+    }
+}
+
+private struct TerminalServerFocus: FocusedValueKey {
+    typealias Value = UUID
+}
+
+private extension FocusedValues {
+    var terminalServerID: UUID? {
+        get { self[TerminalServerFocus.self] }
+        set { self[TerminalServerFocus.self] = newValue }
+    }
+}
+
+private struct TerminalCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+    @FocusedValue(\.terminalServerID) private var focusedServerID
+    let workspace: TerminalWorkspace
+    let sshServerID: UUID?
+
+    private var serverID: UUID? { focusedServerID ?? sshServerID }
+
+    private func terminalTab(_ action: (TerminalTabState) -> Void) {
+        if let serverID, let tab = workspace.selectedTab(for: serverID) { action(tab) }
+    }
+
+    var body: some Commands {
+        CommandMenu(L10n.t("menu.terminal")) {
+            Button(L10n.t("terminal.local")) { openWindow(id: "local-terminal") }
+            Button(L10n.t("terminal.new")) { if let serverID { workspace.openTab(server: serverID) } }
+                .keyboardShortcut("t", modifiers: .command)
+            Button(L10n.t("terminal.tab.close")) { terminalTab { workspace.closeTab($0.id) } }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+            Divider()
+            Button(L10n.t("terminal.split.h")) { terminalTab { workspace.split(tab: $0.id, axis: .horizontal) } }
+                .keyboardShortcut("d", modifiers: .command)
+            Button(L10n.t("terminal.split.v")) { terminalTab { workspace.split(tab: $0.id, axis: .vertical) } }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+            Button(L10n.t("terminal.pane.close")) { terminalTab { workspace.closePane(tab: $0.id, pane: $0.focusedPane) } }
+                .keyboardShortcut("w", modifiers: [.command, .option])
+            Button(L10n.t("terminal.pane.next")) { terminalTab { workspace.cycleFocus(tab: $0.id, forward: true) } }
+                .keyboardShortcut("]", modifiers: .command)
+            Button(L10n.t("terminal.pane.prev")) { terminalTab { workspace.cycleFocus(tab: $0.id, forward: false) } }
+                .keyboardShortcut("[", modifiers: .command)
+            Divider()
+            Button(L10n.t("terminal.find")) {
+                terminalTab { t in
+                    if let pane = workspace.pane(t.focusedPane, tab: t.id) { pane.findVisible.toggle(); if !pane.findVisible { pane.clearFind() } }
+                }
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            Button(L10n.t("terminal.font.larger")) { workspace.adjustFont(by: 1) }.keyboardShortcut("=", modifiers: .command)
+            Button(L10n.t("terminal.font.smaller")) { workspace.adjustFont(by: -1) }.keyboardShortcut("-", modifiers: .command)
+            Button(L10n.t("terminal.fullscreen")) { NSApp.keyWindow?.toggleFullScreen(nil) }
+                .keyboardShortcut("f", modifiers: [.command, .control])
+        }
     }
 }
 

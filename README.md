@@ -142,6 +142,13 @@ AI Studio превращает Linux-сервер с GPU в личную ИИ-п
 
 ---
 
+## Терминальная графика
+
+Откройте раздел «Терминал» для SSH или выберите **Терминал → Локальный терминал** для оболочки Mac.
+Обе сессии отображают Kitty Graphics, Sixel и iTerm2 Inline Images внутри NEXUS, вместе с ANSI, TrueColor, Unicode, Braille и псевдографикой.
+Графические программы могут передавать изображения прямо в PTY. Для Kitty выбирайте прямую передачу (`t=d`), в том числе через SSH.
+Поддерживаемые команды, лимиты и способ проверки описаны в [документации терминала](docs/TERMINAL_GRAPHICS.md).
+
 ## 🎨 Оформление
 
 Восемь тем: «Графитовая», Midnight Blue, Emerald, Purple Night, Cyberpunk, «Матрица», «Светлая» и OLED Black. По умолчанию включена «Светлая». Любую можно продублировать и настроить цвета, а также импортировать и экспортировать. В теме «Матрица» работает эффект «падающий код».
@@ -163,7 +170,7 @@ AI Studio превращает Linux-сервер с GPU в личную ИИ-п
 
 ## 🛠 Сборка и запуск
 
-Нужны только Command Line Tools (Xcode не нужен). macOS 13+, Apple Silicon и Intel. Swift 5.9, SwiftUI + AppKit, единственная внешняя зависимость — SwiftTerm.
+Нужны только Command Line Tools (Xcode не нужен). macOS 13+, Apple Silicon и Intel. Swift 6.2+, SwiftUI + AppKit. Прямая внешняя зависимость — SwiftTerm 1.99.6.
 
 ```bash
 scripts/make-app.sh          # build/NEXUS.app, универсальный (arm64 + x86_64), ad-hoc подпись

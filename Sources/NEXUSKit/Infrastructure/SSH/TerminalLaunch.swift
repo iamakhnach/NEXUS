@@ -6,6 +6,7 @@ public struct TerminalLaunchSpec: Sendable, Equatable {
     public var arguments: [String]
     /// Окружение в виде «KEY=VALUE» (формат SwiftTerm).
     public var environment: [String]
+    public var currentDirectory: String? = nil
 }
 
 public enum TerminalEnvironment {

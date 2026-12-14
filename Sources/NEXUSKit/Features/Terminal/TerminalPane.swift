@@ -1,7 +1,7 @@
 import AppKit
 import SwiftTerm
 
-/// То, что нужно панели от соединения с сервером.
+/// Источник процесса для терминальной панели.
 @MainActor
 public protocol TerminalHost: AnyObject {
     var isReadyForTerminal: Bool { get }
@@ -12,7 +12,7 @@ extension ServerConnection: TerminalHost {
     public var isReadyForTerminal: Bool { state == .connected }
 }
 
-/// Одна терминальная панель: свой процесс `ssh -tt` в локальном pty поверх главного соединения.
+/// Одна терминальная панель с локальным PTY для оболочки или процесса SSH.
 @MainActor
 public final class TerminalPane: NSObject, ObservableObject, LocalProcessTerminalViewDelegate {
     public enum State: Equatable {
@@ -55,9 +55,14 @@ public final class TerminalPane: NSObject, ObservableObject, LocalProcessTermina
         self.host = host
         self.autoReconnect = autoReconnect
         self.remoteCommand = remoteCommand
-        self.view = LocalProcessTerminalView(frame: CGRect(x: 0, y: 0, width: 640, height: 400))
+        self.view = NexusTerminalView(frame: CGRect(x: 0, y: 0, width: 640, height: 400),
+                                      options: NexusTerminalView.graphicsOptions)
         super.init()
         view.processDelegate = self
+    }
+
+    package func enableHardwareAcceleration() {
+        (view as? NexusTerminalView)?.enableHardwareAcceleration()
     }
 
     private func set(_ s: State) {
@@ -100,7 +105,8 @@ public final class TerminalPane: NSObject, ObservableObject, LocalProcessTermina
                 let spec = try await host.terminalLaunch(remoteCommand: self.remoteCommand())
                 guard gen == self.generation, !self.closing else { return }
                 if let banner { self.note(banner) }
-                self.view.startProcess(executable: spec.executable, args: spec.arguments, environment: spec.environment)
+                self.view.startProcess(executable: spec.executable, args: spec.arguments,
+                                       environment: spec.environment, currentDirectory: spec.currentDirectory)
                 self.startedAt = Date()
                 self.set(.running)
             } catch {

@@ -4,7 +4,7 @@ import NEXUSKit
 
 /// Терминал на настоящем SSH-сервере (sshd на 127.0.0.1:2222): настоящий pty, настоящие оболочка и tput/stty.
 @MainActor
-func runTerminalIntegration(fixtureDir dir: String) async {
+func runTerminalIntegration(fixtureDir dir: String, graphicsOnly: Bool = false) async {
     print("\n— Терминал на настоящем SSH (127.0.0.1:2222) —")
     let me = NSUserName()
     let work = tempURL("w").deletingLastPathComponent()
@@ -24,6 +24,7 @@ func runTerminalIntegration(fixtureDir dir: String) async {
     let conn = manager.connection(for: profile.id)!
     conn.connect()
     await checkA(await waitUntil(20) { conn.state == .connected }, "\(conn.state)")
+    defer { conn.disconnect() }
     let palette = BuiltInThemes.graphite.terminalPalette
     let scratch = tempURL("t").deletingLastPathComponent()
 
@@ -39,6 +40,11 @@ func runTerminalIntegration(fixtureDir dir: String) async {
     func waitText(_ p: TerminalPane, _ needle: String, _ secs: Double = 12) async -> Bool {
         await waitUntil(secs) { p.allText().contains(needle) }
     }
+
+    await checkTerminalGraphics(makePane(), label: "ssh",
+                                outputDirectory: ProcessInfo.processInfo.environment["NEXUS_TEST_GRAPHICS_DIR"])
+
+    if graphicsOnly { return }
 
     await test("Терминал: настоящий pty — оболочка запускается, кириллица, UTF-8 и 256 цветов") {
         let p = makePane()

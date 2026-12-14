@@ -1,6 +1,6 @@
 import Foundation
 
-/// Вкладки и панели терминала всех серверов. Живые сеансы (процессы ssh) хранятся здесь,
+/// Вкладки и панели локального терминала и всех серверов. Живые сеансы хранятся здесь,
 /// поэтому переключение разделов не обрывает работу в терминале.
 @MainActor
 public final class TerminalWorkspace: ObservableObject {
@@ -17,10 +17,14 @@ public final class TerminalWorkspace: ObservableObject {
     @Published public private(set) var tabs: [TerminalTabState]
     @Published public private(set) var selected: [UUID: UUID]
     @Published public var prefs: TerminalPrefs {
-        didSet { save(); panes.values.forEach { $0.apply(palette: palette(), prefs: prefs) } }
+        didSet { save(); applyTheme() }
     }
     /// Меняется при смене состояния любой панели (для счётчиков в интерфейсе).
     @Published public private(set) var revision = 0
+
+    // Отдельное пространство вкладок, доступное без профиля сервера.
+    static let localID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+    private let localHost = LocalTerminalHost()
 
     private var panes: [UUID: TerminalPane] = [:]
     private var initialCommands: [UUID: String] = [:]
@@ -71,6 +75,9 @@ public final class TerminalWorkspace: ObservableObject {
     }
 
     // MARK: Вкладки
+
+    @discardableResult
+    package func openLocalTab() -> UUID { openTab(server: Self.localID) }
 
     @discardableResult
     public func openTab(server: UUID, title: String? = nil, command: String? = nil, persistent: Bool = false) -> UUID {
@@ -203,8 +210,10 @@ public final class TerminalWorkspace: ObservableObject {
     /// Панель (создаётся при первом обращении). nil — сервера уже нет.
     public func pane(_ id: UUID, tab tabID: UUID) -> TerminalPane? {
         if let p = panes[id] { return p }
-        guard let t = tab(tabID), let host = hostProvider(t.serverID) else { return nil }
-        let pane = TerminalPane(id: id, host: host, autoReconnect: prefs.autoReconnect) { [weak self] in
+        guard let t = tab(tabID) else { return nil }
+        let isLocal = t.serverID == Self.localID
+        guard let host = isLocal ? localHost : hostProvider(t.serverID) else { return nil }
+        let pane = TerminalPane(id: id, host: host, autoReconnect: !isLocal && prefs.autoReconnect) { [weak self] in
             self?.remoteCommand(pane: id, tab: tabID)
         }
         pane.onTitle = { [weak self] title in self?.paneTitleChanged(pane: id, tab: tabID, title: title) }
@@ -241,9 +250,15 @@ public final class TerminalWorkspace: ObservableObject {
     }
 
     /// Применяет оформление темы ко всем панелям.
-    public func applyTheme() { panes.values.forEach { $0.apply(palette: palette(), prefs: prefs) } }
+    public func applyTheme() {
+        for tab in tabs {
+            var panePrefs = prefs
+            if tab.serverID == Self.localID { panePrefs.autoReconnect = false }
+            for id in tab.layout.panes { panes[id]?.apply(palette: palette(), prefs: panePrefs) }
+        }
+    }
 
-    /// Выход из приложения: все процессы ssh завершаются.
+    /// Выход из приложения завершает процессы всех терминальных панелей.
     public func shutdown() {
         panes.values.forEach { $0.close() }
     }

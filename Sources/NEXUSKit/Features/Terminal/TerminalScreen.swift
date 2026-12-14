@@ -23,7 +23,12 @@ struct TerminalRoute: View {
         var body: some View {
             // Если соединение пропало, а вкладки уже открыты, показываем их (панели сами переподключатся).
             if connection.state == .connected || !workspace.tabs(for: connection.id).isEmpty {
-                TerminalScreen(connection: connection)
+                TerminalScreen(serverID: connection.id, connection: connection)
+                    .onChange(of: connection.state) { state in
+                        if state == .connected, let tab = workspace.selectedTab(for: connection.id) {
+                            workspace.ensureStarted(tab: tab.id)
+                        }
+                    }
             } else {
                 DisconnectedStateView(connection: connection, section: .terminal)
             }
@@ -32,7 +37,8 @@ struct TerminalRoute: View {
 }
 
 struct TerminalScreen: View {
-    @ObservedObject var connection: ServerConnection
+    let serverID: UUID
+    var connection: ServerConnection?
     @EnvironmentObject private var workspace: TerminalWorkspace
     @EnvironmentObject private var themes: ThemeStore
 
@@ -41,7 +47,6 @@ struct TerminalScreen: View {
     @State private var showSettings = false
     @State private var notice: String?
 
-    private var serverID: UUID { connection.id }
     private var tabs: [TerminalTabState] { workspace.tabs(for: serverID) }
     private var current: TerminalTabState? { workspace.selectedTab(for: serverID) }
     private var p: Palette { themes.palette }
@@ -67,9 +72,6 @@ struct TerminalScreen: View {
         .onAppear {
             if tabs.isEmpty { workspace.openTab(server: serverID) }
             else if let t = current { workspace.ensureStarted(tab: t.id) }
-        }
-        .onChange(of: connection.state) { state in
-            if state == .connected, let t = current { workspace.ensureStarted(tab: t.id) }
         }
     }
 
@@ -135,13 +137,16 @@ struct TerminalScreen: View {
                 Button(tag.title) { workspace.setColor(tab.id, tag) }
             }
         }
-        Toggle(L10n.t("terminal.tab.persistent"), isOn: Binding(get: { tab.persistent }, set: { setPersistent(tab, $0) }))
+        if connection != nil {
+            Toggle(L10n.t("terminal.tab.persistent"), isOn: Binding(get: { tab.persistent }, set: { setPersistent(tab, $0) }))
+        }
         Divider()
         Button(L10n.t("terminal.tab.close"), role: .destructive) { workspace.closeTab(tab.id) }
     }
 
     /// Включение tmux: сначала проверяем, что он есть на сервере.
     private func setPersistent(_ tab: TerminalTabState, _ on: Bool) {
+        guard let connection else { return }
         guard on else { workspace.setPersistent(tab.id, false); return }
         Task {
             let r = try? await connection.exec("command -v tmux", timeout: 15)
@@ -168,7 +173,9 @@ struct TerminalScreen: View {
         HStack(spacing: 4) {
             Menu {
                 Button(L10n.t("terminal.new")) { workspace.openTab(server: serverID) }
-                Button(L10n.t("terminal.new.persistent")) { newPersistent() }
+                if connection != nil {
+                    Button(L10n.t("terminal.new.persistent")) { newPersistent() }
+                }
             } label: { Image(systemName: "plus") }
                 .menuStyle(.borderlessButton).frame(width: 30)
                 .help(L10n.t("terminal.new.help"))

@@ -10,14 +10,44 @@ struct TerminalHostView: NSViewRepresentable {
     let focused: Bool
 
     final class Container: NSView {
-        var focusObserver: AnyCancellable?
-        var observedWindow: NSWindow?
+        private var focusObserver: AnyCancellable?
+        private weak var pane: TerminalPane?
+        private var focused = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             focusObserver = nil
-            guard let window else { return }
-            observedWindow = window
+            bindFocus()
+        }
+
+        func updateFocus(pane: TerminalPane, focused: Bool) {
+            if self.pane !== pane { focusObserver = nil }
+            self.pane = pane
+            self.focused = focused
+            bindFocus()
+        }
+
+        private func bindFocus() {
+            guard let window, let pane else { return }
+            if focusObserver == nil {
+                focusObserver = window.publisher(for: \.firstResponder).sink { [weak pane] responder in
+                    guard let pane, let view = responder as? NSView else { return }
+                    if view === pane.view || view.isDescendant(of: pane.view) { pane.onFocus?() }
+                }
+            }
+            if focused, window.firstResponder !== pane.view {
+                DispatchQueue.main.async { [weak self, weak window, weak pane] in
+                    guard let self, let window, let pane, self.window === window,
+                          self.pane === pane, self.focused else { return }
+                    window.makeFirstResponder(pane.view)
+                }
+            }
+        }
+
+        func detach() {
+            focusObserver = nil
+            pane = nil
+            subviews.forEach { $0.removeFromSuperview() }
         }
     }
 
@@ -25,6 +55,7 @@ struct TerminalHostView: NSViewRepresentable {
         let c = Container()
         c.wantsLayer = true
         attach(pane.view, to: c)
+        c.updateFocus(pane: pane, focused: focused)
         return c
     }
 
@@ -34,27 +65,16 @@ struct TerminalHostView: NSViewRepresentable {
             v.frame = c.bounds
             v.autoresizingMask = [.width, .height]
             c.addSubview(v)
+            pane.enableHardwareAcceleration()
         }
     }
 
     func updateNSView(_ c: Container, context: Context) {
         attach(pane.view, to: c)
-        if let window = c.window {
-            // Фокус: клик внутри терминала делает панель активной.
-            if c.focusObserver == nil {
-                let pane = self.pane
-                c.focusObserver = window.publisher(for: \.firstResponder).sink { responder in
-                    if let r = responder as? NSView, r === pane.view || r.isDescendant(of: pane.view) { pane.onFocus?() }
-                }
-            }
-            if focused, window.firstResponder !== pane.view {
-                DispatchQueue.main.async { window.makeFirstResponder(pane.view) }
-            }
-        }
+        c.updateFocus(pane: pane, focused: focused)
     }
 
     static func dismantleNSView(_ c: Container, coordinator: ()) {
-        c.focusObserver = nil
-        c.subviews.forEach { $0.removeFromSuperview() }
+        c.detach()
     }
 }

@@ -1,0 +1,208 @@
+import AppKit
+import NEXUSKit
+
+@MainActor
+private enum GraphicsFixture {
+    static let esc = "\u{1B}"
+    static let st = esc + "\\"
+    static let title = "┌─ NEXUS GRAPHICS ─┐ ⣿⠿ ✓"
+    static let ready = "NEXUS-PIXELS-READY"
+
+    static func kitty(_ control: String, _ payload: String = "") -> String {
+        esc + "_G" + control + ";" + payload + st
+    }
+
+    static func rgba(_ pixels: [UInt8]) -> String { Data(pixels).base64EncodedString() }
+
+    static func panel() -> String {
+        // PNG RGB, 80×64, синий тестовый прямоугольник.
+        let base64 = "iVBORw0KGgoAAAANSUhEUgAAAFAAAABACAIAAAACpWdhAAAAY0lEQVR4nO3PQQ0AMBDDsONPeoPRRywFQHx3L9b+ABgYGBgYGDjT/gAYGBgYGBg40/4AGBgYGBgYONP+ABgYGBgYGDjT/gAYGBgYGBg40/4AGBgYGBgYONP+ABgYGBgYGDjSB/tM7R567MlaAAAAAElFTkSuQmCC"
+        let kittyPayload = rgba([255, 0, 0, 255, 255, 0, 0, 0])
+        var output = esc + "[2J" + esc + "[H" + esc + "[?25l"
+        output += esc + "[38;2;255;170;40m" + title + esc + "[0m"
+        output += esc + "[3;2H Kitty              Sixel             iTerm2"
+        output += esc + "[4;3H" + kitty("a=T,t=d,f=32,s=2,v=1,i=76,p=1,c=10,r=4,C=1,q=2,m=1",
+                                         String(kittyPayload.prefix(4)))
+        output += kitty("m=0", String(kittyPayload.dropFirst(4)))
+        output += esc + "[4;22H" + esc + "P0;1q\"1;1;70;48#1;2;0;100;0"
+        output += Array(repeating: "!70~-", count: 7).joined() + "!70~" + st
+        output += esc + "[4;40H" + esc + "]1337;File=inline=1;width=10;height=4;preserveAspectRatio=0:" + base64 + "\u{7}"
+        output += esc + "[10;1H" + ready + "\r\n"
+        return output
+    }
+
+    static func printf(_ output: String) -> String {
+        // ASCII-only quoted argument works in the local shell and the SSH fixture.
+        "printf '" + output.utf8.map { String(format: "\\%03o", Int($0)) }.joined() + "'; /bin/sleep 15\n"
+    }
+
+    static let queryCommand = #"""
+    /usr/bin/perl -e '
+      system("stty", "raw", "-echo");
+      $|=1;
+      print "\e_Ga=q,i=97,t=d,f=24,s=1,v=1;AAAA\e\\\e[c\e]1337;Capabilities\e\\";
+      my $reply="";
+      my $fd="";
+      vec($fd,fileno(STDIN),1)=1;
+      while (select(my $readable=$fd,undef,undef,1)>0) {
+        last unless sysread(STDIN,my $part,1024);
+        $reply.=$part;
+        last if $reply =~ /Capabilities=.*?\e\\/s;
+      }
+      system("stty","sane");
+      print "\r\nNEXUS-REPLIES:", ($reply =~ /i=97;OK/ ? "KITTY," : "?,"),
+        ($reply =~ /\e\[\?[0-9;]*;4(?:;|c)/ ? "SIXEL," : "?,"),
+        ($reply =~ /Capabilities=FT1USx/ ? "ITERM" : "?"), "\r\n";'
+    """# + "\n"
+}
+
+@MainActor
+private func bitmap(_ pane: TerminalPane) -> NSBitmapImageRep? {
+    let view = pane.view
+    // Обновляет снимок SwiftTerm синхронно, без зависимости от display link в CLI.
+    view.setFrameSize(view.frame.size)
+    let width = Int(view.bounds.width)
+    let height = Int(view.bounds.height)
+    guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+                                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+          let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    view.draw(view.bounds)
+    NSGraphicsContext.restoreGraphicsState()
+    return rep
+}
+
+private func colorBounds(_ rep: NSBitmapImageRep, channel: Int) -> CGRect {
+    guard let image = rep.cgImage, let rgb = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                  bytesPerRow: image.width * 4, space: rgb,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+          let data = context.data else { return .null }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    let pixels = data.assumingMemoryBound(to: UInt8.self)
+    var bounds = CGRect.null
+    for y in stride(from: 0, to: image.height, by: 3) {
+        for x in stride(from: 0, to: image.width, by: 3) {
+            let at = (y * image.width + x) * 4
+            let primary = Int(pixels[at + channel])
+            let other = Int(max(pixels[at + (channel + 1) % 3], pixels[at + (channel + 2) % 3]))
+            if primary > 180 && primary - other > 95 {
+                bounds = bounds.union(CGRect(x: x, y: y, width: 3, height: 3))
+            }
+        }
+    }
+    return bounds
+}
+
+@MainActor
+func checkTerminalGraphics(_ pane: TerminalPane, label: String, outputDirectory: String? = nil) async {
+    await test("Графика терминала через \(label): ответы PTY и пиксели AppKit") {
+        let rect = NSRect(x: 0, y: 0, width: 640, height: 360)
+        let window = NSWindow(contentRect: rect, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = "NEXUS — " + label
+        pane.view.frame = rect
+        window.contentView = pane.view
+        window.orderFrontRegardless()
+        defer { window.close(); pane.close() }
+
+        pane.start()
+        await checkA(await waitUntil(12) { pane.state == .running && !pane.allText().isEmpty })
+        // Ждём окончания первого приглашения оболочки перед включением raw mode.
+        try await Task.sleep(nanoseconds: 300_000_000)
+        pane.send(text: GraphicsFixture.queryCommand.replacingOccurrences(of: "\n      ", with: " "))
+        await checkA(await waitUntil(10) { pane.allText().contains("NEXUS-REPLIES:KITTY,SIXEL,ITERM") },
+                     String(pane.allText().suffix(400)))
+
+        pane.send(text: GraphicsFixture.printf(GraphicsFixture.panel()))
+        await checkA(await waitUntil(10) { pane.allText().contains(GraphicsFixture.ready) })
+        var renderedFrame: NSBitmapImageRep?
+        await checkA(await waitUntil(3) {
+            guard let frame = bitmap(pane), !colorBounds(frame, channel: 2).isNull else { return false }
+            renderedFrame = frame
+            return true
+        }, "нет синего изображения iTerm2 в кадре Core Graphics")
+        guard let rendered = renderedFrame ?? bitmap(pane) else { check(false, "нет растрового кадра"); return }
+        let red = colorBounds(rendered, channel: 0)
+        let green = colorBounds(rendered, channel: 1)
+        let blue = colorBounds(rendered, channel: 2)
+        check(!red.isNull && !green.isNull && !blue.isNull, "рисуются все три протокола: \(red), \(green), \(blue)")
+        check(red.maxX < green.minX && green.maxX < blue.minX, "позиционирование по колонкам")
+        check(red.width < blue.width * 0.8, "прозрачная часть Kitty пропускает фон")
+        check(pane.allText().contains(GraphicsFixture.title), "Unicode, Braille и псевдографика рядом с изображениями")
+
+        let esc = GraphicsFixture.esc
+        // Запускаем анимацию с первого кадра. Таймер должен показать второй кадр сам.
+        pane.view.feed(text: GraphicsFixture.kitty("a=f,i=76,f=32,s=2,v=1,z=600,q=2",
+                            GraphicsFixture.rgba([255, 255, 0, 255, 255, 255, 0, 0]))
+                            + GraphicsFixture.kitty("a=a,i=76,r=1,z=80,c=1,s=3,v=2,q=2"))
+        await checkA(await waitUntil(3) {
+            guard let frame = bitmap(pane) else { return false }
+            return colorBounds(frame, channel: 0).isNull && !colorBounds(frame, channel: 2).isNull
+        }, "новый кадр заменил красное изображение")
+        pane.view.feed(text: GraphicsFixture.kitty("a=a,i=76,c=1,s=1,q=2") + esc + "[2;1H" + esc + "[1S")
+        window.setContentSize(NSSize(width: 710, height: 430))
+        await checkA(await waitUntil(3) {
+            guard let frame = bitmap(pane) else { return false }
+            return !colorBounds(frame, channel: 0).isNull && !colorBounds(frame, channel: 2).isNull
+        }, "изображения остаются после прокрутки и изменения размеров")
+        pane.view.feed(text: GraphicsFixture.kitty("a=d,d=I,i=76,q=2"))
+        await checkA(await waitUntil(3) {
+            guard let frame = bitmap(pane) else { return false }
+            return colorBounds(frame, channel: 0).isNull && !colorBounds(frame, channel: 2).isNull
+        }, "удалено только выбранное Kitty-изображение")
+        pane.view.feed(text: esc + "[?1049h" + esc + "[4;3H"
+                            + GraphicsFixture.kitty("a=T,f=32,s=1,v=1,i=76,c=4,r=2,C=1,q=2",
+                                                    GraphicsFixture.rgba([255, 0, 0, 255])))
+        await checkA(await waitUntil(3) {
+            guard let frame = bitmap(pane) else { return false }
+            return !colorBounds(frame, channel: 0).isNull && colorBounds(frame, channel: 2).isNull
+        }, "графика полноэкранной TUI изолирована от основного экрана")
+        pane.view.feed(text: esc + "[?1049l")
+        await checkA(await waitUntil(3) {
+            guard let frame = bitmap(pane) else { return false }
+            return colorBounds(frame, channel: 0).isNull && !colorBounds(frame, channel: 2).isNull
+        }, "выход из TUI возвращает графику основного экрана")
+
+        if let outputDirectory {
+            let folder = URL(fileURLWithPath: outputDirectory, isDirectory: true)
+            let png = folder.appendingPathComponent("terminal-\(label).png")
+            try rendered.representation(using: .png, properties: [:])?.write(to: png)
+            pane.view.feed(text: "\u{1B}c" + GraphicsFixture.panel())
+            pane.enableHardwareAcceleration()
+            if pane.view.isUsingMetalRenderer {
+                window.center()
+                window.orderFrontRegardless()
+                pane.view.drawMetalFrameNow()
+                try await Task.sleep(nanoseconds: 350_000_000)
+                let gpu = folder.appendingPathComponent("terminal-\(label)-metal.png")
+                let shot = try await ProcessRunner.run(executable: "/usr/sbin/screencapture",
+                    arguments: ["-x", "-o", "-l", String(window.windowNumber), gpu.path], timeout: 5)
+                if shot.exitCode == 0, let data = try? Data(contentsOf: gpu), let screenshot = NSBitmapImageRep(data: data) {
+                    check((0..<3).allSatisfy { !colorBounds(screenshot, channel: $0).isNull },
+                          "реальный кадр Metal содержит цвета всех трёх протоколов")
+                } else {
+                    print("  (Metal запущен, чтение пикселей окна недоступно)")
+                }
+            } else {
+                print("  (Metal недоступен, использован Core Graphics)")
+            }
+        }
+    }
+}
+
+@MainActor
+func runLocalTerminalGraphicsChecks() async {
+    _ = NSApplication.shared
+    let workspace = TerminalWorkspace(store: JSONFileStore(url: tempURL("terminal.json")),
+                                      hostProvider: { _ in nil }, palette: { BuiltInThemes.graphite.terminalPalette })
+    let tab = workspace.openLocalTab()
+    guard let id = workspace.tab(tab)?.focusedPane, let pane = workspace.pane(id, tab: tab) else {
+        check(false, "не создана локальная панель")
+        return
+    }
+    await checkTerminalGraphics(pane, label: "local", outputDirectory: ProcessInfo.processInfo.environment["NEXUS_TEST_GRAPHICS_DIR"])
+    workspace.shutdown()
+}
