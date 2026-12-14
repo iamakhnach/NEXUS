@@ -5,7 +5,7 @@ import Foundation
 /// без изменения логики приложения.
 public enum L10n {
     public static func t(_ key: String) -> String {
-        NSLocalizedString(key, bundle: .module, comment: "")
+        NSLocalizedString(key, bundle: NexusResources.bundle, comment: "")
     }
 
     public static func t(_ key: String, _ args: CVarArg...) -> String {

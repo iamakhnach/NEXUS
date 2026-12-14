@@ -31,7 +31,7 @@ public struct BundledAgentBinaries: AgentBinaryProvider {
     private let directory: URL
 
     public init?() {
-        guard let manifest = Bundle.module.url(forResource: "manifest", withExtension: "json", subdirectory: "Agent"),
+        guard let manifest = NexusResources.bundle.url(forResource: "manifest", withExtension: "json", subdirectory: "Agent"),
               let data = try? Data(contentsOf: manifest),
               let rel = try? JSONDecoder().decode(AgentRelease.self, from: data) else { return nil }
         release = rel
