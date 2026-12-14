@@ -46,6 +46,7 @@ for bundle in "$BIN_DIR"/*.bundle; do
 done
 cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp docs/THIRD_PARTY.md "$APP/Contents/Resources/THIRD_PARTY.md"
+cp Vendor/SwiftTerm/LICENSE "$APP/Contents/Resources/SwiftTerm-LICENSE.txt"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

@@ -10,7 +10,7 @@ let package = Package(
     ],
     dependencies: [
         // Эмулятор терминала (ТЗ §23). Версия закреплена.
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.6")
+        .package(path: "Vendor/SwiftTerm")
     ],
     targets: [
         // Вся логика и UI живут в библиотеке, чтобы их можно было тестировать.

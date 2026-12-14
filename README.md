@@ -170,7 +170,7 @@ AI Studio превращает Linux-сервер с GPU в личную ИИ-п
 
 ## 🛠 Сборка и запуск
 
-Нужны только Command Line Tools (Xcode не нужен). macOS 13+, Apple Silicon и Intel. Swift 6.2+, SwiftUI + AppKit. Прямая внешняя зависимость — SwiftTerm 1.99.6.
+Нужны только Command Line Tools (Xcode не нужен). macOS 13+, Apple Silicon и Intel. Swift 6.2+, SwiftUI + AppKit. SwiftTerm 1.99.6 со встроенными исправлениями протоколов хранится в `Vendor/SwiftTerm`.
 
 ```bash
 scripts/make-app.sh          # build/NEXUS.app, универсальный (arm64 + x86_64), ad-hoc подпись

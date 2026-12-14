@@ -1,5 +1,9 @@
 # Сторонние материалы
 
+## SwiftTerm
+
+Терминальный эмулятор использует [SwiftTerm v1.99.6](https://github.com/migueldeicaza/SwiftTerm/tree/v1.99.6). Текст лицензии находится в `Vendor/SwiftTerm/LICENSE` и включается в приложение как `SwiftTerm-LICENSE.txt`.
+
 ## Звуки
 
 Параметры синтеза в `Sources/NEXUSKit/Infrastructure/System/AppSound.swift` взяты из бесплатного набора [bencho.dev/sounds](https://bencho.dev/sounds): Paid, Landed, Plop, Beacon. Звуки ошибки и отключения написаны для NEXUS. По [лицензии сайта](https://bencho.dev/licence) бесплатные звуки распространяются по MIT. Beacon восстановлен авторами сайта по cuelume.

@@ -1,0 +1,7 @@
+# SwiftTerm в NEXUS
+
+Локальный исходный пакет на основе [SwiftTerm v1.99.6](https://github.com/migueldeicaza/SwiftTerm/tree/v1.99.6), коммит `2ac12e98beadedc67cd56e622285a38f369075b8`. Лицензия MIT находится в `LICENSE`. Включены исходники терминала, генератор таблицы XTGETTCAP и исходная запись terminfo.
+
+Пакет собирается для macOS существующими SwiftPM и Apple SDK. Изменения NEXUS в терминальном ядре находятся в `Terminal.swift`, `EscapeSequenceParser.swift` и `SixelDcsHandler.swift`. `MacLocalTerminalView.swift` сбрасывает незавершённый MultipartFile при запуске следующего процесса. Они добавляют обработку iTerm2 MultipartFile и Sixel XTSMGRAPHICS в тот же поток разбора, что обслуживает локальные и SSH-сеансы. При обновлении основы нужно перенести эти изменения и прогнать `swift run NEXUSChecks --terminal-graphics`.
+
+[Лицензия upstream](LICENSE)
