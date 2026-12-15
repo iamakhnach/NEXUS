@@ -24,6 +24,7 @@ private enum GraphicsFixture {
         output += esc + "[3;2H Kitty              Sixel             iTerm2"
         output += esc + "[4;3H" + kitty("a=T,t=d,f=32,s=2,v=1,i=76,p=1,c=10,r=4,C=1,q=2,m=1",
                                          String(kittyPayload.prefix(4)))
+        output += kitty("a=q,i=104,e=T,U=1,q=2", "ignored")
         output += kitty("m=0", String(kittyPayload.dropFirst(4)))
         output += esc + "[4;22H" + esc + "P0;1q\"1;1;70;48#1;2;0;100;0"
         output += Array(repeating: "!70~-", count: 7).joined() + "!70~" + st
@@ -51,7 +52,7 @@ private enum GraphicsFixture {
     /usr/bin/perl -e '
       system("stty", "raw", "-echo");
       $|=1;
-      print "\e_Ga=q,i=97,t=d,f=24,s=1,v=1;AAAA\e\\\e[c\e[?1;1;0S\e[?1;3;512S\e[?1;1;0S\e[?1;2;0S\e[?1;4;0S\e[?2;1;0S\e[?2;4;0S\e[?3;1;0S\e]1337;Capabilities\e\\";
+      print "\e_Ga=q,i=97,t=d,f=24,s=1,v=1;AAAA\e\\\e_Ga=q,i=98,e=T,U=1,C=1,f=8,t=f,c=0;bad-payload\e\\\e_Ga=q,i=99,e=f,r=2,X=1,f=32\e\\\e_Ga=q,i=100,e=Z,C=1\e\\\e_Ga=q,i=101,e=T,U=1,q=2\e\\\e[c\e[?1;1;0S\e[?1;3;512S\e[?1;1;0S\e[?1;2;0S\e[?1;4;0S\e[?2;1;0S\e[?2;4;0S\e[?3;1;0S\e]1337;Capabilities\e\\";
       my $reply="";
       my $fd="";
       vec($fd,fileno(STDIN),1)=1;
@@ -62,6 +63,8 @@ private enum GraphicsFixture {
       }
       system("stty","sane");
       print "\r\nNEXUS-REPLIES:", ($reply =~ /i=97;OK/ ? "KITTY," : "?,"),
+        ($reply =~ /i=98,e=T,C=1,U=1;OK/ && $reply =~ /i=99,e=f,X=1,r=2;OK/
+         && $reply =~ /i=100;OK/ && $reply !~ /i=101/ ? "FEATURES," : "?,"),
         ($reply =~ /\e\[\?[0-9;]*;4(?:;|c)/ ? "SIXEL," : "?,"),
         ($reply =~ /Capabilities=FT1USx/ ? "ITERM," : "?,"),
         ($reply =~ /\e\[\?1;0;256S(?:\e\[\?1;0;512S){2}\e\[\?1;0;256S\e\[\?1;0;1024S\e\[\?2;0;[1-9][0-9]*;[1-9][0-9]*S\e\[\?2;0;0;0S\e\[\?3;1S/ ? "XTSMGRAPHICS" : "?"), "\r\n";'
@@ -125,7 +128,7 @@ func checkTerminalGraphics(_ pane: TerminalPane, label: String, outputDirectory:
         // Ждём окончания первого приглашения оболочки перед включением raw mode.
         try await Task.sleep(nanoseconds: 300_000_000)
         pane.send(text: GraphicsFixture.queryCommand.replacingOccurrences(of: "\n      ", with: " "))
-        await checkA(await waitUntil(10) { pane.allText().contains("NEXUS-REPLIES:KITTY,SIXEL,ITERM,XTSMGRAPHICS") },
+        await checkA(await waitUntil(10) { pane.allText().contains("NEXUS-REPLIES:KITTY,FEATURES,SIXEL,ITERM,XTSMGRAPHICS") },
                      String(pane.allText().suffix(400)))
 
         pane.send(text: GraphicsFixture.printf(GraphicsFixture.panel()))

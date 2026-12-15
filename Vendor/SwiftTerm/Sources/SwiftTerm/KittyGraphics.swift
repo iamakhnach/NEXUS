@@ -134,6 +134,8 @@ struct KittyGraphicsControl {
     let deleteMode: Character?
     let usage: UInt32
     let invalidControl: Bool
+    let featureAction: Character?
+    let featureFields: [UInt8: String]
 }
 
 enum KittyGraphicsPayload {
@@ -357,6 +359,11 @@ extension Terminal {
         }
         kittyGraphicsState.activeIsAlternate = isCurrentBufferAlternate
         let (control, payload) = parseKittyGraphicsControl(data)
+        // Feature probes are independent of the image transmission in progress.
+        if let action = control.featureAction {
+            handleKittyFeatureQuery(control, action: action)
+            return
+        }
         if control.invalidControl {
             if var pending = kittyGraphicsState.pending {
                 kittyGraphicsState.pending = nil
@@ -458,6 +465,7 @@ extension Terminal {
         var signedValues: [UInt8: Int32] = [:]
         var uintValues: [UInt8: UInt32] = [:]
         var invalidControl = false
+        var sawFeatureKey = false
 
         var start = controlBytes.startIndex
         while start < controlBytes.endIndex {
@@ -466,12 +474,13 @@ extension Terminal {
             if let eq = chunk.firstIndex(of: UInt8(ascii: "=")),
                chunk.distance(from: chunk.startIndex, to: eq) == 1 {
                 let key = chunk[chunk.startIndex]
+                if key == UInt8(ascii: "e") { sawFeatureKey = true }
                 let valueBytes = chunk[(eq + 1)..<chunk.endIndex]
                 let isLetterKey = (key >= UInt8(ascii: "a") && key <= UInt8(ascii: "z")) ||
                     (key >= UInt8(ascii: "A") && key <= UInt8(ascii: "Z"))
                 if isLetterKey, !valueBytes.isEmpty {
                     switch key {
-                    case UInt8(ascii: "a"), UInt8(ascii: "t"), UInt8(ascii: "o"), UInt8(ascii: "d"):
+                    case UInt8(ascii: "a"), UInt8(ascii: "t"), UInt8(ascii: "o"), UInt8(ascii: "d"), UInt8(ascii: "e"):
                         if valueBytes.count == 1,
                            let value = valueBytes.first,
                            (value >= UInt8(ascii: "a") && value <= UInt8(ascii: "z")) ||
@@ -576,6 +585,13 @@ extension Terminal {
             more = 0
         }
 
+        var featureFields: [UInt8: String] = [:]
+        if sawFeatureKey {
+            for (key, value) in uintValues where value != 0 { featureFields[key] = String(value) }
+            for (key, value) in signedValues where value != 0 { featureFields[key] = String(value) }
+            for (key, value) in charValues { featureFields[key] = String(UnicodeScalar(value)) }
+        }
+
         let control = KittyGraphicsControl(action: action,
                                            suppressResponses: suppressResponses,
                                            format: format,
@@ -606,8 +622,81 @@ extension Terminal {
                                            cursorPolicy: cursorPolicy,
                                            deleteMode: deleteMode,
                                            usage: usage,
-                                           invalidControl: invalidControl)
+                                           invalidControl: invalidControl,
+                                           featureAction: sawFeatureKey ? charValue(UInt8(ascii: "e"), default: "?") : nil,
+                                           featureFields: featureFields)
         return (control, payload)
+    }
+
+    private func handleKittyFeatureQuery(_ control: KittyGraphicsControl, action: Character) {
+        guard !control.invalidControl, control.action == "q",
+              control.imageNumber == nil, let id = control.imageId else {
+            sendKittyError(control: control, message: "EINVAL: invalid feature query")
+            return
+        }
+        guard control.suppressResponses == 0 else { return }
+
+        // Most keys are overloaded. Only echo keys implemented for the requested
+        // action, and only when their value differs from the protocol default.
+        let transmission = "sv"
+        let placement = "xywhXYcrzpPQHV"
+        let numericKeys: String
+        switch action {
+        case "t", "q": numericKeys = transmission
+        case "T": numericKeys = transmission + placement
+        case "p": numericKeys = placement
+        case "f": numericKeys = transmission + "xycrzY"
+        case "a": numericKeys = "rcvz"
+        case "c": numericKeys = "crxywhXY"
+        case "d":
+            switch control.deleteMode?.lowercased() {
+            case "i", "n": numericKeys = "p"
+            case "p", "r": numericKeys = "xy"
+            case "q": numericKeys = "xyz"
+            case "x": numericKeys = "x"
+            case "y": numericKeys = "y"
+            case "z": numericKeys = "z"
+            case "f": numericKeys = "r"
+            default: numericKeys = ""
+            }
+        default:
+            sendResponse(cc.APC, "Gi=\(id);OK", cc.ST)
+            return
+        }
+
+        var fields = ["i=\(id)", "e=\(action)"]
+        func report(_ key: UInt8, _ value: String) {
+            fields.append("\(UnicodeScalar(key))=\(value)")
+        }
+        let sendsPixels = "tTqf".contains(action)
+        let placesImage = action == "T" || action == "p"
+        let medium = control.transmission
+        let policy = options.kittyGraphics
+        let supportsMedium = medium == "d"
+            || (medium == "f" && policy.localMediaPolicy.contains(.regularFiles))
+            || (medium == "t" && policy.localMediaPolicy.contains(.temporaryFiles) && policy.trustedTemporaryDirectory != nil)
+            || (medium == "s" && policy.localMediaPolicy.contains(.sharedMemory))
+
+        for key in control.featureFields.keys.sorted() {
+            guard let value = control.featureFields[key] else { continue }
+            let name = Character(UnicodeScalar(key))
+            let supported: Bool
+            switch name {
+            case "f": supported = sendsPixels && ["24", "100"].contains(value)
+            case "t": supported = sendsPixels && medium != "d" && supportsMedium
+            case "S", "O": supported = sendsPixels && medium != "d" && supportsMedium
+            case "o": supported = sendsPixels && value == "z"
+            case "N": supported = (action == "t" || action == "T") && value == "1"
+            case "U": supported = placesImage && value == "1"
+            case "C": supported = (placesImage || action == "c") && value == "1"
+            case "X" where action == "f": supported = value == "1"
+            case "s" where action == "a": supported = ["1", "2", "3"].contains(value)
+            case "d": supported = action == "d" && "AcCfFnNiIpPqQrRxXyYzZ".contains(value)
+            default: supported = numericKeys.contains(name)
+            }
+            if supported { report(key, value) }
+        }
+        sendResponse(cc.APC, "G\(fields.joined(separator: ","));OK", cc.ST)
     }
 
     private func processKittyGraphics(control: KittyGraphicsControl, base64Payload: [UInt8]) {
