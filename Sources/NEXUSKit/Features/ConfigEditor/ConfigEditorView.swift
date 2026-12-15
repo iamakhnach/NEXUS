@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 /// Окно встроенного редактора удалённого файла.
 struct ConfigEditorSheet: View {
@@ -10,6 +11,10 @@ struct ConfigEditorSheet: View {
     @State private var confirmReload = false
     @State private var line = 1
     @State private var column = 1
+    @State private var findRequest = 0
+    @State private var showExtensions = false
+    @State private var extensionID = ""
+    @State private var installingExtension = false
     let executor: PrivilegedExecutor
 
     init(connection: ServerConnection, bundle: AdminBundle, path: String) {
@@ -61,7 +66,23 @@ struct ConfigEditorSheet: View {
             }
             Spacer()
             Picker("", selection: $store.format) { ForEach(ConfigFormat.allCases) { Text($0.title).tag($0) } }.labelsHidden().frame(width: 170)
-            Button { find() } label: { Image(systemName: "magnifyingglass") }.help(L10n.t("config.find")).keyboardShortcut("f", modifiers: .command)
+            Button { findRequest += 1 } label: { Image(systemName: "magnifyingglass") }
+                .help(L10n.t("config.find")).keyboardShortcut("f", modifiers: .command).disabled(store.state != .ready)
+            Menu {
+                Button(L10n.t("config.vscode.open")) { openInVSCode() }.disabled(store.state != .ready)
+                Button(L10n.t("config.vscode.extension")) { extensionID = ""; showExtensions = true }
+                    .disabled(installingExtension)
+                Button(L10n.t("config.vscode.vsix")) { chooseVSIX() }.disabled(installingExtension)
+            } label: {
+                Label("VS Code", systemImage: "chevron.left.forwardslash.chevron.right")
+            }
+            .fixedSize()
+            .alert(L10n.t("config.vscode.extension"), isPresented: $showExtensions) {
+                TextField("publisher.extension", text: $extensionID)
+                Button(L10n.t("config.vscode.install")) { installExtension(extensionID.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .disabled(!VSCodeBridge.validExtensionID(extensionID.trimmingCharacters(in: .whitespacesAndNewlines)))
+                Button(L10n.t("common.cancel"), role: .cancel) {}
+            }
             Button { if store.isDirty { confirmReload = true } else { store.reload() } } label: { Image(systemName: "arrow.clockwise") }.help(L10n.t("config.reload"))
             Button { store.revert() } label: { Image(systemName: "arrow.uturn.backward") }.help(L10n.t("config.revert")).disabled(!store.isDirty)
             Button(L10n.t("config.save")) { store.save() }.keyboardShortcut("s", modifiers: .command).disabled(!store.isDirty || store.saving || store.state != .ready)
@@ -85,7 +106,7 @@ struct ConfigEditorSheet: View {
                 Button(L10n.t("config.elevation.open")) { store.loadElevated() }.buttonStyle(.clickingProminent)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready:
-            CodeTextView(text: $store.text, format: store.format, palette: p, line: $line, column: $column)
+            CodeTextView(text: $store.text, format: store.format, palette: p, line: $line, column: $column, findRequest: findRequest)
         }
     }
 
@@ -104,8 +125,50 @@ struct ConfigEditorSheet: View {
         .padding(.horizontal, 12).padding(.vertical, 5).background(p.backgroundSecondary).foregroundColor(p.textSecondary)
     }
 
-    private func find() {
-        NSApp.sendAction(#selector(NSResponder.performTextFinderAction(_:)), to: nil, from: NSMenuItem.findPanelItem(.showFindInterface))
+    private func installExtension(_ argument: String) {
+        guard let app = VSCodeBridge.application else { store.notice = L10n.t("config.vscode.missing"); return }
+        installingExtension = true
+        Task {
+            defer { installingExtension = false }
+            do {
+                try await VSCodeBridge.install(argument, in: app)
+                store.notice = L10n.t("config.vscode.installed")
+            } catch {
+                store.notice = error.localizedDescription
+            }
+        }
+    }
+
+    private func chooseVSIX() {
+        let picker = NSOpenPanel()
+        picker.allowsMultipleSelection = false
+        picker.allowedContentTypes = [.init(filenameExtension: "vsix") ?? .archive]
+        picker.begin { response in
+            if response == .OK, let url = picker.url, url.pathExtension.lowercased() == "vsix" {
+                installExtension(url.path)
+            }
+        }
+    }
+
+    private func openInVSCode() {
+        guard let app = VSCodeBridge.application else { store.notice = L10n.t("config.vscode.missing"); return }
+        let picker = NSSavePanel()
+        picker.title = L10n.t("config.vscode.open")
+        picker.message = L10n.t("config.vscode.copyHint")
+        picker.nameFieldStringValue = store.fileName
+        let contents = Data(store.text.utf8)
+        picker.begin { response in
+            guard response == .OK, let url = picker.url else { return }
+            do {
+                try contents.write(to: url, options: .atomic)
+                NSWorkspace.shared.open([url], withApplicationAt: app, configuration: .init()) { _, error in
+                    guard let error else { return }
+                    Task { @MainActor in store.notice = error.localizedDescription }
+                }
+            } catch {
+                store.notice = error.localizedDescription
+            }
+        }
     }
 }
 
@@ -126,6 +189,7 @@ struct CodeTextView: NSViewRepresentable {
     let palette: Palette
     @Binding var line: Int
     @Binding var column: Int
+    let findRequest: Int
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -180,6 +244,14 @@ struct CodeTextView: NSViewRepresentable {
             c.applyAppearance(palette)
             c.highlight(format: format)
         }
+        if c.lastFindRequest != findRequest {
+            c.lastFindRequest = findRequest
+            DispatchQueue.main.async { [weak tv] in
+                guard let tv, let window = tv.window else { return }
+                window.makeFirstResponder(tv)
+                tv.performTextFinderAction(NSMenuItem.findPanelItem(.showFindInterface))
+            }
+        }
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -188,10 +260,11 @@ struct CodeTextView: NSViewRepresentable {
         var ruler: LineNumberRuler?
         var updatingFromModel = false
         var lastFormat: ConfigFormat?
+        var lastFindRequest: Int
         var lastPaletteKey = ""
         private var pending: DispatchWorkItem?
 
-        init(_ p: CodeTextView) { parent = p }
+        init(_ p: CodeTextView) { parent = p; lastFindRequest = p.findRequest }
 
         func paletteKey(_ p: Palette) -> String { "\(p.background)\(p.accent)" }
 

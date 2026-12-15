@@ -2873,3 +2873,13 @@
 "copy.chatTitle" = "Копировать название";
 
 "terminal.local" = "Локальный терминал";
+
+"config.vscode.open" = "Открыть копию в VS Code";
+"config.vscode.copyHint" = "Изменения в этой локальной копии не записываются на сервер.";
+"config.vscode.extension" = "Установить расширение VS Code по ID";
+"config.vscode.vsix" = "Установить расширение из VSIX…";
+"config.vscode.install" = "Установить";
+"config.vscode.installed" = "Расширение установлено в VS Code.";
+"config.vscode.missing" = "Visual Studio Code или его CLI не найдены.";
+"config.vscode.failed" = "VS Code не смог установить расширение.";
+"ai.studio.instances.readOnly" = "Остановите экземпляр, чтобы изменить настройки запуска.";
