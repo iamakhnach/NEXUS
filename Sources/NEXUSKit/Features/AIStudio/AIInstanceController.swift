@@ -236,16 +236,37 @@ public final class AIInstanceController: ObservableObject {
         guard let sp = spec(id) else { return false }
         if !restart { guard begin(id, "stopping") else { return false } }
         let p = sp.process
+        let previousStatus = status(id).status
         update(id) { $0.status = .stopping; $0.offerForceStop = false }
         do {
             let r = try await runner.run(AIScripts.stop(p, force: false), timeout: 20)
             switch AIParser.parseStop(r.stdout) {
-            case .none: notice = L10n.t("ai.stop.notRunning"); if !restart { end(id) }; await refresh(id); return true
-            case .foreign(let pid): notice = L10n.t("ai.stop.foreign", pid); if !restart { end(id) }; await refresh(id); return true
-            case .failed: notice = L10n.t("ai.stop.failed"); if !restart { end(id) }; return false
-            case .gone, .sent: break
+            case .none:
+                if !restart { end(id) }
+                await refresh(id)
+                if status(id).snapshot?.externalPID != nil || status(id).snapshot?.process != nil {
+                    update(id) { $0.status = previousStatus }
+                    notice = L10n.t("ai.stop.failed")
+                    return false
+                }
+                notice = L10n.t("ai.stop.notRunning")
+                return true
+            case .foreign(let pid):
+                update(id) { $0.status = .external(pid: pid) }
+                if !restart { end(id) }
+                notice = L10n.t("ai.stop.foreign", pid)
+                return false
+            case .failed:
+                throw AdminError.failed(r.ok ? L10n.t("ai.stop.failed") : r.message)
+            case .gone, .sent:
+                guard r.ok else { throw AdminError.failed(r.message) }
             }
-        } catch { notice = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription; if !restart { end(id) }; return false }
+        } catch {
+            update(id) { $0.status = previousStatus }
+            if !restart { end(id) }
+            notice = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            return false
+        }
         return await waitStopped(id, p, seconds: p.stopTimeoutSeconds, ownsOperation: !restart)
     }
 

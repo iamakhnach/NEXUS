@@ -313,8 +313,9 @@ func runAIStudioIntegration(fixtureDir dir: String) async {
         await checkA(await waitUntil(15) { !procs(bin, port: a.port).isEmpty })
         await ctl.refresh(a.id)
         if case .external = ctl.status(a.id).status {} else { check(false, "\(ctl.status(a.id).status)") }
-        _ = await ctl.stop(a.id)
-        check(procs(bin, port: a.port).contains(Int(p.processIdentifier)), "чужой процесс жив")
+        let externalStopped = await ctl.stop(a.id)
+        check(!externalStopped && procs(bin, port: a.port).contains(Int(p.processIdentifier)),
+              "остановка чужого процесса отклонена, процесс жив")
         let blocked = await ctl.start(a.id)
         check(!blocked && procs(bin, port: a.port).count == 1, "запуск поверх чужого процесса заблокирован")
         kill(p.processIdentifier, SIGKILL); p.waitUntilExit()

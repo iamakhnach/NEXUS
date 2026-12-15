@@ -8,6 +8,7 @@ struct InstanceEditorSheet: View {
     @ObservedObject var studio: AIStudioStore
     let existing: AIInstance?
     let artifactID: String?
+    var readOnly = false
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var themes: ThemeStore
     @State private var name = ""
@@ -37,12 +38,15 @@ struct InstanceEditorSheet: View {
                 }
                 TextField(L10n.t("ai.profile.keyFile"), text: $keyFile)
             }
-            Text(L10n.t("ai.profile.keyHint")).font(.caption).foregroundColor(p.textSecondary)
+            .disabled(readOnly)
+            Text(L10n.t(readOnly ? "ai.studio.instances.readOnly" : "ai.profile.keyHint")).font(.caption).foregroundColor(p.textSecondary)
             if let e = error { Text(verbatim: e).font(.callout).foregroundColor(p.error) }
             HStack {
                 Spacer()
                 Button(L10n.t("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(L10n.t("common.save")) { save() }.keyboardShortcut(.defaultAction).disabled(name.isEmpty || art.isEmpty || cfg.isEmpty || rt.isEmpty)
+                if !readOnly {
+                    Button(L10n.t("common.save")) { save() }.keyboardShortcut(.defaultAction).disabled(name.isEmpty || art.isEmpty || cfg.isEmpty || rt.isEmpty)
+                }
             }
         }
         .padding(18).frame(width: 560)

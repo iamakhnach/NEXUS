@@ -18,9 +18,17 @@ struct AIInstancesTab: View {
     @State private var pane: InstancesPane = .instances
     @State private var editing: AIInstance?
     @State private var logsFor: AIInstance?
-    @State private var confirmStop: String?
-    @State private var confirmRestart: String?
-    @State private var confirmDelete: String?
+    private enum InstanceAction: String {
+        case stop, restart, delete
+    }
+
+    private struct PendingAction {
+        let action: InstanceAction
+        let instanceID: String
+    }
+
+    @State private var pendingAction: PendingAction?
+    @State private var confirmAction = false
     @State private var apiResults: [String: String] = [:]
     /// Раскрыты ли проверки запуска: пока пользователь не трогал, раскрыты только при замечаниях.
     @State private var checksOpen: [String: Bool] = [:]
@@ -39,30 +47,57 @@ struct AIInstancesTab: View {
             if let c = controller.connectionIssue, connection.state == .connected { Label(c, systemImage: "wifi.exclamationmark").font(.caption).foregroundColor(p.warning) }
             switch pane {
             case .instances: instancesPane
+                .alert(L10n.t("ai.force.title"), isPresented: Binding(get: { controller.info.values.contains { $0.offerForceStop } }, set: { _ in })) {
+                    Button(L10n.t("ai.force.confirm"), role: .destructive) { for (id, i) in controller.info where i.offerForceStop { Task { await controller.forceStop(id) } } }
+                    Button(L10n.t("ai.force.wait"), role: .cancel) { for id in controller.info.keys { controller.dismissForce(id) } }
+                } message: { Text(L10n.t("ai.studio.force.message")) }
             case .configs: AIConfigsPane(studio: studio)
             case .runtimes: AIRuntimesPane(studio: studio, runner: runner, connection: connection)
             case .endpoints: AIEndpointsPane(studio: studio)
             }
         }
         .sheet(isPresented: $showEditor, onDismiss: { editorArtifact = nil }) { InstanceEditorSheet(studio: studio, existing: nil, artifactID: editorArtifact) }
-        .sheet(item: $editing) { i in InstanceEditorSheet(studio: studio, existing: i, artifactID: nil) }
+        .sheet(item: $editing) { instance in
+            let info = controller.status(instance.id)
+            InstanceEditorSheet(studio: studio, existing: instance, artifactID: nil,
+                                readOnly: info.operation != nil || info.pid != nil || info.status == .running || info.status == .starting)
+        }
         .sheet(item: $logsFor) { i in InstanceLogsSheet(controller: controller, instance: i) }
-        .confirmationDialog(L10n.t("ai.studio.instances.stopTitle"), isPresented: Binding(get: { confirmStop != nil }, set: { if !$0 { confirmStop = nil } }), titleVisibility: .visible) {
-            Button(L10n.t("ai.stop.confirm"), role: .destructive) { if let id = confirmStop { Task { await controller.stop(id) } }; confirmStop = nil }
-            Button(L10n.t("common.cancel"), role: .cancel) { confirmStop = nil }
-        } message: { Text(L10n.t("ai.stop.message")) }
-        .confirmationDialog(L10n.t("ai.studio.instances.restartTitle"), isPresented: Binding(get: { confirmRestart != nil }, set: { if !$0 { confirmRestart = nil } }), titleVisibility: .visible) {
-            Button(L10n.t("ai.restart.confirm"), role: .destructive) { if let id = confirmRestart { Task { await controller.restart(id) } }; confirmRestart = nil }
-            Button(L10n.t("common.cancel"), role: .cancel) { confirmRestart = nil }
-        } message: { Text(L10n.t("ai.restart.message")) }
-        .confirmationDialog(L10n.t("ai.studio.instances.deleteTitle"), isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
-            Button(L10n.t("ai.profile.delete"), role: .destructive) { if let id = confirmDelete { Task { if await controller.remove(id) { hub.perf.removeInstance(id) } } }; confirmDelete = nil }
-            Button(L10n.t("common.cancel"), role: .cancel) { confirmDelete = nil }
-        } message: { Text(L10n.t("ai.studio.instances.deleteMessage")) }
-        .alert(L10n.t("ai.force.title"), isPresented: Binding(get: { controller.info.values.contains { $0.offerForceStop } }, set: { _ in })) {
-            Button(L10n.t("ai.force.confirm"), role: .destructive) { for (id, i) in controller.info where i.offerForceStop { Task { await controller.forceStop(id) } } }
-            Button(L10n.t("ai.force.wait"), role: .cancel) { for id in controller.info.keys { controller.dismissForce(id) } }
-        } message: { Text(L10n.t("ai.studio.force.message")) }
+        .alert(pendingAction.map { L10n.t("ai.studio.instances.\($0.action.rawValue)Title") } ?? "",
+               isPresented: $confirmAction, presenting: pendingAction) { request in
+            Button(actionLabel(request.action), role: .destructive) {
+                pendingAction = nil
+                Task {
+                    switch request.action {
+                    case .stop: await controller.stop(request.instanceID)
+                    case .restart: await controller.restart(request.instanceID)
+                    case .delete:
+                        if await controller.remove(request.instanceID) { hub.perf.removeInstance(request.instanceID) }
+                    }
+                }
+            }
+            Button(L10n.t("common.cancel"), role: .cancel) { pendingAction = nil }
+        } message: { request in
+            switch request.action {
+            case .stop: Text(L10n.t("ai.stop.message"))
+            case .restart: Text(L10n.t("ai.restart.message"))
+            case .delete: Text(L10n.t("ai.studio.instances.deleteMessage"))
+            }
+        }
+
+    }
+
+    private func confirm(_ action: InstanceAction, for id: String) {
+        pendingAction = PendingAction(action: action, instanceID: id)
+        confirmAction = true
+    }
+
+    private func actionLabel(_ action: InstanceAction) -> String {
+        switch action {
+        case .stop: return L10n.t("ai.stop.confirm")
+        case .restart: return L10n.t("ai.restart.confirm")
+        case .delete: return L10n.t("ai.profile.delete")
+        }
     }
 
     // MARK: Экземпляры
@@ -107,17 +142,21 @@ struct AIInstancesTab: View {
                     Spacer()
                     Button { Task { await controller.start(inst.id) } } label: { Label(L10n.t("ai.start"), systemImage: "play.fill") }.buttonStyle(.clickingProminent)
                         .disabled(busy || running || connection.state != .connected)
-                    Button { confirmStop = inst.id } label: { Label(L10n.t("ai.stop"), systemImage: "stop.fill") }.disabled(busy || !isRunningLike(info.status))
-                    Button { confirmRestart = inst.id } label: { Image(systemName: "arrow.clockwise") }.help(L10n.t("ai.restart")).disabled(busy || !running)
+                    Button { confirm(.stop, for: inst.id) } label: { Label(L10n.t("ai.stop"), systemImage: "stop.fill") }.disabled(busy || connection.state != .connected || !isRunningLike(info.status))
+                    Button { confirm(.restart, for: inst.id) } label: { Image(systemName: "arrow.clockwise") }.help(L10n.t("ai.restart")).disabled(busy || connection.state != .connected || !running)
+                    Button { logsFor = inst } label: {
+                        Label(L10n.t("ai.studio.instances.logs"), systemImage: "doc.text")
+                    }
+                    Button { editing = inst } label: {
+                        Label(L10n.t("ai.studio.instances.edit"), systemImage: "pencil")
+                    }
                     Menu {
-                        Button(L10n.t("ai.studio.instances.logs")) { logsFor = inst }
                         Button(L10n.t("ai.api.check")) { Task { await check(inst) } }
                         Button(L10n.t("ai.preflight")) { Task { await controller.preflight(inst.id) } }
                         if case .external = info.status { Button(L10n.t("ai.adopt")) { Task { await controller.adopt(inst.id) } } }
                         Button(L10n.t("ai.key.create")) { Task { await controller.createKey(inst.id) } }
                         Divider()
-                        Button(L10n.t("ai.studio.instances.edit")) { editing = inst }.disabled(busy || running)
-                        Button(L10n.t("ai.profile.delete"), role: .destructive) { confirmDelete = inst.id }.disabled(busy)
+                        Button(L10n.t("ai.profile.delete"), role: .destructive) { confirm(.delete, for: inst.id) }.disabled(busy)
                     } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
                 }
                 if case .error(let m) = info.status { Label(m, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundColor(p.error).textSelection(.enabled) }
