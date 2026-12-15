@@ -60,7 +60,15 @@ struct TerminalScreen: View {
                     SplitTreeView(tabID: tab.id, node: tab.layout, path: [])
                         .id(tab.id)
                 } else {
-                    EmptyStateView(systemImage: "terminal", title: L10n.t("terminal.empty.title"), message: L10n.t("terminal.empty.hint"))
+                    VStack(spacing: 0) {
+                        EmptyStateView(systemImage: "terminal", title: L10n.t("terminal.empty.title"),
+                                       message: L10n.t("terminal.empty.hint"), expand: false)
+                        Button { workspace.openTab(server: serverID) } label: {
+                            Label(L10n.t("terminal.new"), systemImage: "plus")
+                        }
+                        .buttonStyle(.clickingProminent)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if let n = notice {
                     Text(n).font(.callout).padding(.horizontal, 12).padding(.vertical, 6)
@@ -70,8 +78,7 @@ struct TerminalScreen: View {
             .background(Color(hex: themes.current.terminalPalette.background))
         }
         .onAppear {
-            if tabs.isEmpty { workspace.openTab(server: serverID) }
-            else if let t = current { workspace.ensureStarted(tab: t.id) }
+            if let t = current { workspace.ensureStarted(tab: t.id) }
         }
     }
 
