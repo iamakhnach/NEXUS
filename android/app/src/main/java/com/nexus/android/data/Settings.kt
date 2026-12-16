@@ -14,4 +14,11 @@ class Settings(ctx: Context) {
     var history: Boolean
         get() = historyState
         set(v) { historyState = v; prefs.edit().putBoolean("history", v).apply() }
+
+    private var lockState by mutableStateOf(prefs.getBoolean("lock", false))
+
+    /** Требовать разблокировку устройства при входе и скрывать экран от снимков. */
+    var lock: Boolean
+        get() = lockState
+        set(v) { lockState = v; prefs.edit().putBoolean("lock", v).apply() }
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -79,6 +80,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var currentTab by mutableStateOf(0)
 
     val settings = Settings(app)
+    /** Показывать экран блокировки. */
+    var locked by mutableStateOf(settings.lock)
+    private var hiddenAt = 0L
     val session = SessionStore(app, secrets)
     /** Для какого соединения вкладки уже восстановлены: до этого сохранять нечего (и затирать нельзя). */
     private var tabsFor: Connection? = null
@@ -120,11 +124,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun onForeground() {
         visible = true
+        // Короткий уход (выбор файла, ответ на звонок) повторного входа не требует.
+        if (settings.lock && hiddenAt > 0 && SystemClock.elapsedRealtime() - hiddenAt > 30_000) locked = true
         if (lost) retry()
     }
 
     fun onBackground() {
         visible = false
+        hiddenAt = if (locked) 0 else SystemClock.elapsedRealtime()
         saveSession()
     }
 
