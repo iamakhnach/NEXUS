@@ -4,15 +4,16 @@ import Foundation
 
 // Android-ядро NEXUS. Собирается Swift SDK for Android (scripts/android/build-core.sh).
 // Пути к собранным OpenSSL и libssh2 передаёт build-core.sh через NEXUS_NATIVE_DIR (для нужного ABI).
-let native = ProcessInfo.processInfo.environment["NEXUS_NATIVE_DIR"]
-    ?? "/Users/ivanmakhnach/Projects/_Shared/BuildCache/android-native/arm64-v8a"
+// Без NEXUS_NATIVE_DIR собираются проверки на Mac: libssh2 из Homebrew (`brew install libssh2`).
+let native = ProcessInfo.processInfo.environment["NEXUS_NATIVE_DIR"] ?? "/opt/homebrew/opt/libssh2"
 
 let package = Package(
     name: "NEXUSAndroidCore",
     platforms: [.macOS(.v13)],
     products: [
         .library(name: "nexuscore", type: .dynamic, targets: ["NEXUSAndroid"]),
-        .executable(name: "LogicChecks", targets: ["LogicChecks"])
+        .executable(name: "LogicChecks", targets: ["LogicChecks"]),
+        .executable(name: "SSHChecks", targets: ["SSHChecks"])
     ],
     dependencies: [
         .package(path: "../../Vendor/SwiftTerm")
@@ -41,9 +42,13 @@ let package = Package(
                 // Статические OpenSSL и libssh2 одной группой (порядок не важен); неразрешённые символы ломают сборку, а не запуск.
                 "-Xlinker", "--start-group", "\(native)/lib/libssh2.a", "\(native)/lib/libssl.a", "\(native)/lib/libcrypto.a", "-Xlinker", "--end-group",
                 "-Xlinker", "--no-undefined",
-            ], .when(platforms: [.android]))]
+            ], .when(platforms: [.android])),
+            .unsafeFlags(["-L\(native)/lib", "-lssh2"], .when(platforms: [.macOS]))]
         ),
-        .executableTarget(name: "LogicChecks", dependencies: ["NEXUSLogic", .product(name: "SwiftTerm", package: "SwiftTerm")], path: "Sources/LogicChecks")
+        .executableTarget(name: "LogicChecks", dependencies: ["NEXUSLogic", .product(name: "SwiftTerm", package: "SwiftTerm")], path: "Sources/LogicChecks"),
+        // SSH-слой Android против локального sshd на Mac, через тот же nexus_call, что вызывает Kotlin.
+        .executableTarget(name: "SSHChecks", dependencies: ["NEXUSAndroid"], path: "Sources/SSHChecks",
+                          swiftSettings: [.unsafeFlags(["-Xcc", "-I\(native)/include"])])
     ],
     // Общие файлы десктопа написаны в режиме Swift 5 (как и NEXUSKit).
     swiftLanguageModes: [.v5]

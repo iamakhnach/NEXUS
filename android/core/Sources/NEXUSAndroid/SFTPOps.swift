@@ -81,7 +81,7 @@ extension SSHConn {
         }
     }
 
-    private func closeHandle(_ h: OpaquePointer) { _ = try? retry(deadline: Date().addingTimeInterval(5)) { nx_sftp_close(h) } }
+    private func closeHandle(_ h: OpaquePointer) { _ = try? retry(deadline: Date().addingTimeInterval(5)) { _ in nx_sftp_close(h) } }
 
     private func entry(name: String, _ a: LIBSSH2_SFTP_ATTRIBUTES) -> SFTPEntry {
         let hasPerm = a.flags & UInt(LIBSSH2_SFTP_ATTR_PERMISSIONS) != 0
@@ -100,7 +100,7 @@ extension SSHConn {
         var buf = [CChar](repeating: 0, count: 2048)
         while true {
             var attrs = LIBSSH2_SFTP_ATTRIBUTES()
-            let rc = try retry(deadline: Date().addingTimeInterval(30)) { Int32(nx_sftp_readdir(h, &buf, buf.count, &attrs)) }
+            let rc = try retry(deadline: Date().addingTimeInterval(30)) { _ in Int32(nx_sftp_readdir(h, &buf, buf.count, &attrs)) }
             if rc == 0 { break }
             if rc < 0 { throw sftpFail("Не удалось прочитать каталог") }
             let name = String(cString: buf)
@@ -113,7 +113,7 @@ extension SSHConn {
     func sftpStat(_ path: String, link: Bool = false) throws -> SFTPEntry {
         let s = try ensureSFTP()
         var a = LIBSSH2_SFTP_ATTRIBUTES()
-        let rc = try retry(deadline: Date().addingTimeInterval(20)) { nx_sftp_stat(s, path, &a, link ? 1 : 0) }
+        let rc = try retry(deadline: Date().addingTimeInterval(20)) { _ in nx_sftp_stat(s, path, &a, link ? 1 : 0) }
         if rc != 0 { throw sftpFail("Не удалось получить сведения") }
         return entry(name: (path as NSString).lastPathComponent, a)
     }
@@ -121,14 +121,14 @@ extension SSHConn {
     func sftpRealpath(_ path: String) throws -> String {
         let s = try ensureSFTP()
         var out = [CChar](repeating: 0, count: 4096)
-        let rc = try retry(deadline: Date().addingTimeInterval(20)) { nx_sftp_realpath(s, path, &out, UInt32(out.count)) }
+        let rc = try retry(deadline: Date().addingTimeInterval(20)) { _ in nx_sftp_realpath(s, path, &out, UInt32(out.count)) }
         if rc < 0 { throw sftpFail("Не удалось определить путь") }
         return String(cString: out)
     }
 
     func sftpSimple(_ what: String, _ op: (OpaquePointer) -> Int32) throws {
         let s = try ensureSFTP()
-        let rc = try retry(deadline: Date().addingTimeInterval(30)) { op(s) }
+        let rc = try retry(deadline: Date().addingTimeInterval(30)) { _ in op(s) }
         if rc != 0 { throw sftpFail(what) }
     }
 
@@ -154,7 +154,7 @@ extension SSHConn {
         defer { closeHandle(h) }
         var out = Data(); var buf = [CChar](repeating: 0, count: 32768)
         while out.count < limit {
-            let n = Int(try retry(deadline: Date().addingTimeInterval(60)) { Int32(nx_sftp_read(h, &buf, min(buf.count, limit - out.count))) })
+            let n = Int(try retry(deadline: Date().addingTimeInterval(60)) { _ in Int32(nx_sftp_read(h, &buf, min(buf.count, limit - out.count))) })
             if n <= 0 { return (out, false) }
             buf.withUnsafeBytes { out.append($0.bindMemory(to: UInt8.self).baseAddress!, count: n) }
         }
@@ -170,7 +170,7 @@ extension SSHConn {
             defer { closeHandle(h) }
             var buf = [CChar](repeating: 0, count: 128 * 1024)
             while !transfer.cancelled {
-                let n = Int(try retry(deadline: Date().addingTimeInterval(120)) { Int32(nx_sftp_read(h, &buf, buf.count)) })
+                let n = Int(try retry(deadline: Date().addingTimeInterval(120)) { _ in Int32(nx_sftp_read(h, &buf, buf.count)) })
                 if n < 0 { throw sftpFail("Ошибка чтения") }
                 if n == 0 { break }
                 var off = 0
@@ -199,7 +199,7 @@ extension SSHConn {
                 if n == 0 { break }
                 var off = 0
                 while off < n {
-                    let w = Int(try retry(deadline: Date().addingTimeInterval(120)) { buf.withUnsafeBufferPointer { p in Int32(nx_sftp_write(h, p.baseAddress!.advanced(by: off), n - off)) } })
+                    let w = Int(try retry(deadline: Date().addingTimeInterval(120)) { _ in buf.withUnsafeBufferPointer { p in Int32(nx_sftp_write(h, p.baseAddress!.advanced(by: off), n - off)) } })
                     if w < 0 { throw sftpFail("Ошибка записи") }
                     off += w
                 }

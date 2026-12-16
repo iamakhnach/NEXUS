@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __ANDROID__
 // com.nexus.android.core.NativeCore: byte[] call(String method, byte[] payload)
 JNIEXPORT jbyteArray JNICALL Java_com_nexus_android_core_NativeCore_call(JNIEnv *env, jobject thiz, jstring method, jbyteArray payload) {
     (void)thiz;
@@ -21,3 +22,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_nexus_android_core_NativeCore_call(JNIEnv 
     free(out);
     return result;
 }
+#else
+// На Mac (проверки SSHChecks) мост вызывается напрямую через nexus_call, JNI не нужен.
+typedef int nexus_jni_unused;
+#endif
