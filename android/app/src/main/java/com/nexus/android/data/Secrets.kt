@@ -38,20 +38,26 @@ class Secrets(ctx: Context) {
     fun get(account: String): String? {
         val f = file(account)
         if (!f.exists()) return null
-        return try {
-            val all = f.readBytes()
-            val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, all.copyOfRange(0, 12)))
-            String(c.doFinal(all, 12, all.size - 12), Charsets.UTF_8)
-        } catch (e: Exception) { null }
+        return try { open(f.readBytes()) } catch (e: Exception) { null }
     }
 
-    fun set(account: String, value: String) {
+    /** Расшифровывает то, что создал [seal]; бросает исключение, если данные чужие или испорчены. */
+    fun open(all: ByteArray): String {
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, all.copyOfRange(0, 12)))
+        return String(c.doFinal(all, 12, all.size - 12), Charsets.UTF_8)
+    }
+
+    fun seal(value: String): ByteArray {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, key())
         val enc = c.doFinal(value.toByteArray(Charsets.UTF_8))
+        return c.iv + enc
+    }
+
+    fun set(account: String, value: String) {
         val tmp = File(file(account).path + ".tmp")
-        tmp.writeBytes(c.iv + enc)
+        tmp.writeBytes(seal(value))
         tmp.renameTo(file(account))
     }
 

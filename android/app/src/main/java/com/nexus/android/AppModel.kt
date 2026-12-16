@@ -78,7 +78,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val terminals = mutableStateListOf<com.nexus.android.terminal.TerminalSession>()
     var currentTab by mutableStateOf(0)
 
-    val session = SessionStore(app)
+    val settings = Settings(app)
+    val session = SessionStore(app, secrets)
     /** Для какого соединения вкладки уже восстановлены: до этого сохранять нечего (и затирать нельзя). */
     private var tabsFor: Connection? = null
 
@@ -95,7 +96,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val c = tabsFor ?: return
         val list = terminals.filter { it.conn === c }
         val current = currentTab
-        saver.execute { runCatching { session.save(c.serverId, list.map { SessionStore.Tab(it.name, it.tmux, it.historyText(), it.tmuxName) }, current) } }
+        val keep = settings.history
+        saver.execute { runCatching { session.save(c.serverId, list.map { SessionStore.Tab(it.name, it.tmux, if (keep) it.historyText() else "", it.tmuxName) }, current) } }
+    }
+
+    fun setHistory(on: Boolean) {
+        settings.history = on
+        if (!on) eraseHistory()
+    }
+
+    fun eraseHistory() {
+        saver.execute { runCatching { session.eraseHistory() } }
     }
 
     /** Сохраняет вкладки и освобождает их оболочки: следующее соединение восстановит вкладки из файла. */

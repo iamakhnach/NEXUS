@@ -53,7 +53,9 @@ fun ServerList(m: AppModel) {
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Header(all.size)
+            var protection by remember { mutableStateOf(false) }
+            Header(all.size) { protection = true }
+            if (protection) ProtectionDialog(m) { protection = false }
             if (all.isEmpty()) EmptyState(add) else {
                 if (all.size > 4) OutlinedTextField(
                     query, { query = it }, singleLine = true, shape = RoundedCornerShape(16.dp),
@@ -103,15 +105,16 @@ private fun Logo(size: Int) {
 }
 
 @Composable
-private fun Header(count: Int) {
+private fun Header(count: Int, onProtection: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(20.dp, 16.dp, 20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo(44)
         Spacer(Modifier.width(14.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text("NEXUS", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text(if (count == 0) "Управление серверами по SSH" else serversText(count),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        IconButton(onClick = onProtection) { Icon(Icons.Default.Security, "Защита") }
     }
 }
 
