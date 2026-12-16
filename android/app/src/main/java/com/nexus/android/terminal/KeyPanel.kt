@@ -109,7 +109,7 @@ fun KeyPanel(s: TerminalSession, onKeyboard: () -> Unit, onPaste: () -> Unit) {
         3 -> (1..12).map { n -> PanelKey("F$n") { s.sendNamed("F$n") } }.chunked(6)
         4 -> listOf(
             listOf(ctrl("c"), ctrl("d"), ctrl("z"), ctrl("l"), ctrl("r"), ctrl("a"), ctrl("e"), PanelKey("⇧Tab") { s.sendKey(TerminalSession.Key.ShiftTab) }),
-            listOf(ctrl("w"), ctrl("u"), ctrl("k"), ctrl("b"), ctrl("x"), ctrl("o"), ctrl("t"), PanelKey("Вставить") { onPaste() }),
+            listOf(ctrl("w"), ctrl("u"), ctrl("k"), ctrl("b"), ctrl("x"), ctrl("o"), PanelKey("Найти", on = s.searchOpen) { s.searchOpen = !s.searchOpen }, PanelKey("Вставить") { onPaste() }),
         )
         else -> {
             val mine = prefs.macros.mapIndexed { i, m ->

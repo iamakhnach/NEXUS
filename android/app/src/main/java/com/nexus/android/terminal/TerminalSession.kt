@@ -86,14 +86,39 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
 
     fun status(): Status {
         val o = NativeCore.obj("shell.status", json("shell" to shellId))
+        updateSelection(o)
         appCursor = o.optBoolean("appCursor"); bracketed = o.optBoolean("bracketed"); mouse = o.optBoolean("mouse"); scrollOffset = o.optInt("offset")
         return Status(o.optBoolean("closed"), o.optLong("version"), o.optString("title"), o.optInt("bell"), o.str("clipboard"), o.optInt("exit", -1))
     }
 
     fun snapshot(): ByteArray = NativeCore.raw("shell.snapshot", json("shell" to shellId))
     fun imagePixels(key: Long): ByteArray = NativeCore.raw("shell.image", json("shell" to shellId, "key" to key))
-    fun selectedText(c0: Int, r0: Int, c1: Int, r1: Int): String =
-        NativeCore.obj("shell.text", json("shell" to shellId, "c0" to c0, "r0" to r0, "c1" to c1, "r1" to r1)).optString("text")
+    /** Есть ли выделение: по нему показываются кнопки копирования. */
+    var hasSelection by mutableStateOf(false)
+    /** Выделенные участки видимых строк: строка, первый столбец, столбец за последним. */
+    var selectionSpans by mutableStateOf<List<IntArray>>(emptyList())
+    var searchOpen by mutableStateOf(false)
+
+    fun updateSelection(o: JSONObject) {
+        val a = o.optJSONArray("selection")
+        hasSelection = a != null
+        val next = if (a == null) emptyList() else (0 until a.length()).map { i -> a.getJSONArray(i).let { intArrayOf(it.getInt(0), it.getInt(1), it.getInt(2)) } }
+        if (next.size != selectionSpans.size || next.indices.any { !next[it].contentEquals(selectionSpans[it]) }) selectionSpans = next
+    }
+
+    private fun command(method: String, args: JSONObject, done: (JSONObject) -> Unit = {}) {
+        val sid = shellId
+        if (sid >= 0 && !writer.isShutdown) writer.execute { runCatching { done(NativeCore.obj(method, args.put("shell", sid))) } }
+    }
+
+    /** Действия: начать 0, продлить 1, снять 2, всё 3. Режим: символы 0, слово 1, строка 2. */
+    fun select(action: Int, col: Int = 0, row: Int = 0, mode: Int = 0) =
+        command("shell.select", json("action" to action, "col" to col, "row" to row, "mode" to mode))
+
+    fun selectionText(done: (String) -> Unit) = command("shell.selectionText", json()) { done(it.optString("text")) }
+
+    fun find(term: String, forward: Boolean, done: (index: Int, total: Int) -> Unit) =
+        command("shell.find", json("term" to term, "forward" to forward)) { done(it.optInt("index"), it.optInt("total")) }
 
     fun scroll(delta: Int) { if (shellId >= 0) writer.execute { runCatching { scrollOffset = NativeCore.obj("shell.scroll", json("shell" to shellId, "delta" to delta)).optInt("offset") } } }
 

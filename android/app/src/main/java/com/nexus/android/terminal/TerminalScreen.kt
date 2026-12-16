@@ -10,6 +10,9 @@ import android.os.Vibrator
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +40,6 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var view by remember { mutableStateOf<TerminalCanvasView?>(null) }
-    var selected by remember { mutableStateOf<String?>(null) }
     val clipboard = remember { ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
 
     // Опрос ядра: обновляем экран только когда изменилась версия.
@@ -104,11 +106,10 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
                                 }
                             }
                         }
-                        tv.onSelection = { selected = it }
                         view = tv
                     }
                 },
-                update = { it.session = session },
+                update = { it.session = session; it.setSelection(session.selectionSpans) },
             )
             if (session.closed) {
                 Surface(Modifier.align(Alignment.TopCenter).padding(8.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
@@ -121,21 +122,50 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
                     modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
                 ) { Text("↓ ${session.scrollOffset}", Modifier.padding(horizontal = 8.dp), fontSize = 12.sp) }
             }
-            selected?.let { text ->
+            fun withSelection(use: (String) -> Unit) = session.selectionText { text ->
+                view?.post { if (text.isNotEmpty()) use(text); view?.clearSelection() }
+            }
+            if (session.hasSelection && !session.searchOpen) {
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
                 ) {
-                    TextButton(onClick = { clipboard.setPrimaryClip(ClipData.newPlainText("terminal", text)); view?.clearSelection() }) { Text("Копировать") }
-                    TextButton(onClick = { session.paste(text); view?.clearSelection() }) { Text("Вставить") }
+                    TextButton(onClick = { withSelection { clipboard.setPrimaryClip(ClipData.newPlainText("terminal", it)) } }) { Text("Копировать") }
+                    TextButton(onClick = { withSelection { session.paste(it) } }) { Text("Вставить") }
+                    TextButton(onClick = { session.select(3) }) { Text("Всё") }
                     TextButton(onClick = { view?.clearSelection() }) { Text("Отмена") }
                 }
             }
+            if (session.searchOpen) SearchBar(session, Modifier.align(Alignment.TopCenter)) { session.searchOpen = false; view?.clearSelection() }
         }
         if (session.editorOpen) InputEditor(session)
         KeyPanel(session, onKeyboard = { view?.showKeyboard() }, onPaste = {
             val t = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
             if (!t.isNullOrEmpty()) session.paste(t)
         })
+    }
+}
+
+@Composable
+private fun SearchBar(session: TerminalSession, modifier: Modifier, onClose: () -> Unit) {
+    var term by remember { mutableStateOf("") }
+    var found by remember { mutableStateOf<String?>(null) }
+    fun find(forward: Boolean) {
+        if (term.isNotEmpty()) session.find(term, forward) { i, total -> found = if (total == 0) "нет" else "$i/$total" }
+    }
+    Row(
+        modifier.fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(
+            term, { term = it; found = null }, Modifier.weight(1f), singleLine = true,
+            placeholder = { Text("Поиск по истории", fontSize = 13.sp) },
+            // Сначала ищем вверх: в терминале нужное обычно выше.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { find(false) }),
+        )
+        Text(found ?: "", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp)
+        TextButton(onClick = { find(false) }) { Text("↑") }
+        TextButton(onClick = { find(true) }) { Text("↓") }
+        TextButton(onClick = onClose) { Text("✕") }
     }
 }
 

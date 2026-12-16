@@ -21,7 +21,6 @@ import kotlin.math.min
 class TerminalCanvasView(context: Context) : View(context) {
     var session: TerminalSession? = null
     var onGeometry: ((cols: Int, rows: Int, cw: Int, ch: Int) -> Unit)? = null
-    var onSelection: ((String?) -> Unit)? = null
     var onTap: (() -> Unit)? = null
 
     private var snap: Snapshot? = null
@@ -45,10 +44,10 @@ class TerminalCanvasView(context: Context) : View(context) {
     }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    // Выделение в координатах видимого экрана.
-    private var selStart: IntArray? = null
-    private var selEnd: IntArray? = null
+    // Само выделение живёт в ядре (по всей истории); здесь только участки видимых строк.
+    private var spans: List<IntArray> = emptyList()
     private var selecting = false
+    private var lastTouch = floatArrayOf(0f, 0f)
     private var scrollAcc = 0f
     private var cursorOn = true
 
@@ -124,15 +123,9 @@ class TerminalCanvasView(context: Context) : View(context) {
         }
         drawImages(canvas, s, below = false)
         // Выделение
-        val a = selStart; val e = selEnd
-        if (a != null && e != null) {
+        if (spans.isNotEmpty()) {
             fill.color = 0x553D8BFF
-            val (s0, s1) = ordered(a, e)
-            for (r in s0[1]..s1[1]) {
-                val c0 = if (r == s0[1]) s0[0] else 0
-                val c1 = if (r == s1[1]) s1[0] else cols - 1
-                canvas.drawRect(c0 * cellW, r * cellH, (c1 + 1) * cellW, (r + 1) * cellH, fill)
-            }
+            for (p in spans) canvas.drawRect(p[1] * cellW, p[0] * cellH, p[2] * cellW, (p[0] + 1) * cellH, fill)
         }
         // Курсор
         if (!s.cursorHidden && (cursorOn || !hasFocus()) && s.cursorY < rows && session?.scrollOffset == 0) {
@@ -188,7 +181,9 @@ class TerminalCanvasView(context: Context) : View(context) {
         }
         override fun onLongPress(e: MotionEvent) {
             val p = cellAt(e.x, e.y)
-            selStart = p; selEnd = p; selecting = true
+            selecting = true; lastTouch = floatArrayOf(e.x, e.y)
+            session?.select(0, p[0], p[1], mode = 1)
+            postDelayed(edgeScroll, 80)
             parent?.requestDisallowInterceptTouchEvent(true)
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             invalidate()
@@ -248,28 +243,37 @@ class TerminalCanvasView(context: Context) : View(context) {
         return intArrayOf(c, r)
     }
 
-    private fun ordered(a: IntArray, b: IntArray): Pair<IntArray, IntArray> =
-        if (a[1] < b[1] || (a[1] == b[1] && a[0] <= b[0])) a to b else b to a
+    fun setSelection(next: List<IntArray>) { if (next !== spans) { spans = next; invalidate() } }
 
-    fun clearSelection() { if (selStart != null) { selStart = null; selEnd = null; selecting = false; onSelection?.invoke(null); invalidate() } }
+    fun clearSelection() { selecting = false; if (session?.hasSelection == true) session?.select(2) }
+
+    private fun extendSelection() {
+        val p = cellAt(lastTouch[0], lastTouch[1])
+        session?.select(1, p[0], p[1], mode = 1)
+    }
+
+    /** Палец у края во время выделения: история прокручивается, выделение тянется следом. */
+    private val edgeScroll: Runnable = object : Runnable {
+        override fun run() {
+            if (!selecting) return
+            val step = if (lastTouch[1] < cellH * 1.5f) -1 else if (lastTouch[1] > height - cellH * 1.5f) 1 else 0
+            if (step != 0) { session?.scroll(step); extendSelection() }
+            postDelayed(this, 80)
+        }
+    }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(ev)
         if (!scaleDetector.isInProgress) gestures.onTouchEvent(ev)
         if (selecting) {
             when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> { selEnd = cellAt(ev.x, ev.y); invalidate() }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    selecting = false
-                    val a = selStart; val e = selEnd; val ses = session
-                    if (a != null && e != null && ses != null) {
-                        val (s0, s1) = ordered(a, e)
-                        Thread {
-                            val text = runCatching { ses.selectedText(s0[0], s0[1], s1[0], s1[1]) }.getOrDefault("")
-                            post { onSelection?.invoke(text.ifEmpty { null }) }
-                        }.start()
+                MotionEvent.ACTION_MOVE -> {
+                    // Дрожание пальца сразу после долгого нажатия не должно менять выбранное слово.
+                    if (abs(ev.x - lastTouch[0]) > cellW || abs(ev.y - lastTouch[1]) > cellH / 2) {
+                        lastTouch = floatArrayOf(ev.x, ev.y); extendSelection()
                     }
                 }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> selecting = false
             }
         }
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) scrollAcc = 0f

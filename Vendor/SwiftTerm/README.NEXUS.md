@@ -11,3 +11,5 @@
 Android: `Sources/SwiftTerm/Portable/TerminalViewportScroll.swift` добавляет публичные `scrollViewport(by:)`, `viewportOffsetFromBottom` и `scrollViewportToBottom()` для прокрутки истории без Apple-вида. Файл только добавляет API.
 
 - `Portable/TerminalPortableZlib.swift` и ветка в `KittyGraphics.decompressZlib`: без Compression и LZ77 (Android) сжатые изображения Kitty распаковывает приложение.
+
+- `Portable/TerminalTextSearch.swift`: добавлен. Открывает `SearchService` хостам без Apple-представления (поиск по истории на Android).

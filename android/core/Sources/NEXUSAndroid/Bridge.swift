@@ -129,6 +129,7 @@ enum Bridge {
                 var o: [String: Any] = ["closed": s.closed, "version": s.engine.version, "title": s.engine.title, "bell": s.engine.bellCount,
                                         "exit": Int(s.exitCode), "offset": s.engine.scrollOffset,
                                         "appCursor": s.engine.applicationCursor, "mouse": s.engine.mouseEnabled, "bracketed": s.engine.bracketedPaste]
+                if let spans = s.engine.selectionSpans { o["selection"] = spans }
                 if let clip = s.engine.takeClipboard() { o["clipboard"] = String(decoding: clip, as: UTF8.self) }
                 return jsonData(o)
 
@@ -152,9 +153,15 @@ enum Bridge {
             case "shell.history":
                 return jsonData(["text": reg.shell(int("shell"))?.engine.historyText() ?? ""])
 
-            case "shell.text":
-                guard let s = reg.shell(int("shell")) else { return jsonData(["text": ""]) }
-                return jsonData(["text": s.engine.selectedText(startCol: int("c0"), startRow: int("r0"), endCol: int("c1"), endRow: int("r1"))])
+            case "shell.select", "shell.selectionText", "shell.find":
+                guard let s = reg.shell(int("shell")) else { return jsonData(["text": "", "total": 0]) }
+                if method == "shell.selectionText" { return jsonData(["text": s.engine.selectionText]) }
+                if method == "shell.select" {
+                    s.engine.select(action: int("action"), col: int("col"), row: int("row"), mode: int("mode"))
+                    return jsonData(["ok": true])
+                }
+                let found = s.engine.find(str("term"), forward: bool("forward"))
+                return jsonData(["index": found?.index ?? 0, "total": found?.total ?? 0])
 
             case "shell.close":
                 reg.removeShell(int("shell"))?.close()
