@@ -15,7 +15,8 @@ import com.nexus.android.ui.*
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
 
-    override fun onStop() { model.saveSession(); super.onStop() }
+    override fun onStart() { super.onStart(); model.onForeground() }
+    override fun onStop() { model.onBackground(); super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

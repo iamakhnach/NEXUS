@@ -160,6 +160,12 @@ final class SSHConn: @unchecked Sendable {
         libssh2_session_set_timeout(s, 0)
         if let v = options["serveraliveinterval"], let n = Int32(v), n > 0 { keepaliveSeconds = max(5, n) }
         libssh2_keepalive_config(s, 1, UInt32(keepaliveSeconds))
+        #if os(Android)
+        // libssh2 не считает ответы на keepalive. Пропавшую сеть замечает ядро системы: если отправленное
+        // не подтверждается дольше этого срока (TCP_USER_TIMEOUT = 18), сокет получает ошибку.
+        var unacked = UInt32(keepaliveSeconds) * UInt32(max(1, Int(options["serveralivecountmax"] ?? "") ?? 3)) * 1000
+        setsockopt(sock, Int32(IPPROTO_TCP), 18, &unacked, socklen_t(MemoryLayout<UInt32>.size))
+        #endif
         chanLock.lock(); aliveFlag = true; running = true; chanLock.unlock()
         let t = Thread { [weak self] in self?.pumpLoop() }
         t.name = "nexus-ssh-pump-\(id)"
@@ -298,6 +304,9 @@ final class SSHConn: @unchecked Sendable {
     private func register(_ c: SSHChannel) { chanLock.lock(); channels[ObjectIdentifier(c)] = c; chanLock.unlock() }
     private func unregister(_ c: SSHChannel) { chanLock.lock(); channels[ObjectIdentifier(c)] = nil; chanLock.unlock() }
 
+    /// SOCKET_SEND, SOCKET_DISCONNECT, SOCKET_RECV: после них сессия больше не работает.
+    private static let socketErrors: Set<Int32> = [-7, -13, -43]
+
     private func pumpLoop() {
         let size = 32 * 1024
         let buf = UnsafeMutablePointer<UInt8>.allocate(capacity: size)
@@ -316,7 +325,10 @@ final class SSHConn: @unchecked Sendable {
                             progressed = true
                             ch.deliver(UnsafeBufferPointer(start: buf, count: n), stream: stream)
                         } else if n == 0 || Int32(n) == EAGAIN_CODE { break }
-                        else { ch.markClosed(); break }
+                        else {
+                            if Self.socketErrors.contains(Int32(n)) { failure = "Соединение потеряно (\(n))" }
+                            ch.markClosed(); break
+                        }
                     }
                 }
                 if !ch.eof, let (e, st) = locked(ch, { (libssh2_channel_eof($0), libssh2_channel_get_exit_status($0)) }), e == 1 {
@@ -343,6 +355,7 @@ final class SSHConn: @unchecked Sendable {
                     var probe: UInt8 = 0
                     let r = recv(sock, &probe, 1, Int32(MSG_PEEK | MSG_DONTWAIT))
                     if r == 0 { failure = "Соединение закрыто сервером"; break }
+                    if r < 0 && errno != EAGAIN && errno != EINTR { failure = "Соединение потеряно: \(String(cString: strerror(errno)))"; break }
                     // Пакет прочитает следующий вызов libssh2 (например ответ на keepalive без открытых каналов).
                     // poll на такой сокет возвращается сразу, поэтому без паузы цикл крутил бы процессор.
                     Thread.sleep(forTimeInterval: 0.05)
