@@ -329,7 +329,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             "key" -> {
-                privateKey = secrets.get(Secrets.privateKey(server.id)) ?: throw CoreException("auth.missing", "Ключ не импортирован: откройте профиль и выберите файл закрытого ключа")
+                privateKey = secrets.get(Secrets.privateKey(server.id)) ?: throw CoreException("auth.missing",
+                    if (secrets.has(Secrets.privateKey(server.id))) "Сохранённый ключ не расшифровывается на этом устройстве: импортируйте его заново"
+                    else "Ключ не импортирован: откройте профиль и выберите файл закрытого ключа")
                 passphrase = secrets.get(Secrets.passphrase(server.id))
             }
             else -> throw CoreException("unsupported", "Вход через ssh-agent на Android недоступен. Выберите ключ или пароль")
