@@ -266,7 +266,7 @@ class TerminalCanvasView(context: Context) : View(context) {
             private fun replaceComposing(text: CharSequence) {
                 val ses = session ?: return
                 val t = text.toString()
-                if (composing.isNotEmpty()) repeat(composing.length) { ses.sendKey(TerminalSession.Key.Backspace) }
+                if (composing.isNotEmpty()) repeat(composing.codePointCount(0, composing.length)) { ses.sendKey(TerminalSession.Key.Backspace) }
                 if (t.isNotEmpty()) ses.sendText(t)
             }
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean { replaceComposing(text); composing = ""; return true }
@@ -300,21 +300,33 @@ class TerminalCanvasView(context: Context) : View(context) {
             KeyEvent.KEYCODE_PAGE_UP -> TerminalSession.Key.PgUp
             KeyEvent.KEYCODE_PAGE_DOWN -> TerminalSession.Key.PgDn
             KeyEvent.KEYCODE_INSERT -> TerminalSession.Key.Ins
+            KeyEvent.KEYCODE_F1 -> TerminalSession.Key.F1
+            KeyEvent.KEYCODE_F2 -> TerminalSession.Key.F2
+            KeyEvent.KEYCODE_F3 -> TerminalSession.Key.F3
+            KeyEvent.KEYCODE_F4 -> TerminalSession.Key.F4
+            KeyEvent.KEYCODE_F5 -> TerminalSession.Key.F5
+            KeyEvent.KEYCODE_F6 -> TerminalSession.Key.F6
+            KeyEvent.KEYCODE_F7 -> TerminalSession.Key.F7
+            KeyEvent.KEYCODE_F8 -> TerminalSession.Key.F8
+            KeyEvent.KEYCODE_F9 -> TerminalSession.Key.F9
+            KeyEvent.KEYCODE_F10 -> TerminalSession.Key.F10
+            KeyEvent.KEYCODE_F11 -> TerminalSession.Key.F11
+            KeyEvent.KEYCODE_F12 -> TerminalSession.Key.F12
             else -> null
         }
-        if (key != null) { s.sendKey(key); return true }
-        val uc = e.unicodeChar
-        if (uc != 0 && e.keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-            val ch = String(Character.toChars(uc and KeyCharacterMap.COMBINING_ACCENT_MASK.inv()))
-            val prevCtrl = s.ctrl; val prevAlt = s.alt
-            if (e.isCtrlPressed) s.ctrl = true
-            if (e.isAltPressed) s.alt = true
-            s.sendText(ch)
-            if (!e.isCtrlPressed) s.ctrl = prevCtrl
-            if (!e.isAltPressed) s.alt = prevAlt
-            return true
+        if (key != null) { s.sendKey(key, e.isShiftPressed, e.isCtrlPressed, e.isAltPressed); return true }
+        // Символ берётся без Ctrl и Alt: с ними раскладка обычно не даёт ничего.
+        var uc = e.getUnicodeChar(e.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv())
+        var alt = e.isAltPressed
+        // Правый Alt (AltGr) на многих раскладках набирает отдельные символы.
+        if (e.metaState and KeyEvent.META_ALT_RIGHT_ON != 0 && !e.isCtrlPressed && e.unicodeChar != 0 && e.unicodeChar != uc) {
+            uc = e.unicodeChar; alt = false
         }
-        return false
+        // Ctrl в нелатинской раскладке: сочетание определяется по самой клавише.
+        if (e.isCtrlPressed && uc > 127 && e.keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) uc = 'a'.code + (e.keyCode - KeyEvent.KEYCODE_A)
+        if (uc == 0 || e.keyCode == KeyEvent.KEYCODE_UNKNOWN) return false
+        s.sendText(String(Character.toChars(uc and KeyCharacterMap.COMBINING_ACCENT_MASK.inv())), e.isCtrlPressed, alt)
+        return true
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = handleKey(event) || super.onKeyDown(keyCode, event)

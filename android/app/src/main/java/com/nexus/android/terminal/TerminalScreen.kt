@@ -136,25 +136,51 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ExtraKeys(s: TerminalSession, onKeyboard: () -> Unit, onPaste: () -> Unit) {
+    var functions by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+        if (functions) KeyRow {
+            TerminalSession.Key.entries.filter { it.name.matches(Regex("F\\d+")) }.forEach { k -> K(k.name) { s.sendKey(k) } }
+            K("Ins") { s.sendKey(TerminalSession.Key.Ins) }
+            K("Del") { s.sendKey(TerminalSession.Key.Del) }
+        }
+        KeyRow {
+            K("⌨") { onKeyboard() }
+            K("Esc") { s.sendKey(TerminalSession.Key.Esc) }
+            K("Tab") { s.sendKey(TerminalSession.Key.Tab) }
+            Modifier3("Ctrl", s.ctrl, s.ctrlLock) { on, lock -> s.ctrl = on; s.ctrlLock = lock }
+            Modifier3("Alt", s.alt, s.altLock) { on, lock -> s.alt = on; s.altLock = lock }
+            Modifier3("Shift", s.shift, s.shiftLock) { on, lock -> s.shift = on; s.shiftLock = lock }
+            K("^C") { s.sendControl('c') }
+            K("^D") { s.sendControl('d') }
+            K("^Z") { s.sendControl('z') }
+            K("←") { s.sendKey(TerminalSession.Key.Left) }
+            K("↑") { s.sendKey(TerminalSession.Key.Up) }
+            K("↓") { s.sendKey(TerminalSession.Key.Down) }
+            K("→") { s.sendKey(TerminalSession.Key.Right) }
+            K("Fn", on = functions) { functions = !functions }
+            K("Home") { s.sendKey(TerminalSession.Key.Home) }
+            K("End") { s.sendKey(TerminalSession.Key.End) }
+            K("PgUp") { s.sendKey(TerminalSession.Key.PgUp) }
+            K("PgDn") { s.sendKey(TerminalSession.Key.PgDn) }
+            for (c in listOf("-", "/", "|", "~", "\\", "_", "$", "&", "*", ":", ";", "\"", "'")) K(c) { s.sendText(c) }
+            K("Вставить") { onPaste() }
+        }
+    }
+}
+
+@Composable
+private fun KeyRow(content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        K("⌨") { onKeyboard() }
-        K("Esc") { s.sendKey(TerminalSession.Key.Esc) }
-        K("Tab") { s.sendKey(TerminalSession.Key.Tab) }
-        K("Ctrl", on = s.ctrl) { s.ctrl = !s.ctrl }
-        K("Alt", on = s.alt) { s.alt = !s.alt }
-        K("←") { s.sendKey(TerminalSession.Key.Left) }
-        K("↑") { s.sendKey(TerminalSession.Key.Up) }
-        K("↓") { s.sendKey(TerminalSession.Key.Down) }
-        K("→") { s.sendKey(TerminalSession.Key.Right) }
-        K("Home") { s.sendKey(TerminalSession.Key.Home) }
-        K("End") { s.sendKey(TerminalSession.Key.End) }
-        K("PgUp") { s.sendKey(TerminalSession.Key.PgUp) }
-        K("PgDn") { s.sendKey(TerminalSession.Key.PgDn) }
-        for (c in listOf("-", "/", "|", "~", "\\", "_", "$", "&", "*", ":", ";", "\"", "'")) K(c) { s.sendText(c) }
-        K("Вставить") { onPaste() }
+    ) { content() }
+}
+
+/** Касания по кругу: на одно нажатие → закреплён (•) → выключен. */
+@Composable
+private fun Modifier3(label: String, on: Boolean, locked: Boolean, set: (Boolean, Boolean) -> Unit) {
+    K(if (locked) "$label •" else label, on = on) {
+        when { !on -> set(true, false); !locked -> set(true, true); else -> set(false, false) }
     }
 }
 

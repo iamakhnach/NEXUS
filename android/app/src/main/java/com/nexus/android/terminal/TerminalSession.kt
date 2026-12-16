@@ -27,6 +27,11 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
     var failure by mutableStateOf<String?>(null)
     var ctrl by mutableStateOf(false)
     var alt by mutableStateOf(false)
+    var shift by mutableStateOf(false)
+    /** Закреплённые модификаторы не сбрасываются после нажатия. */
+    var ctrlLock by mutableStateOf(false)
+    var altLock by mutableStateOf(false)
+    var shiftLock by mutableStateOf(false)
 
     @Volatile var shellId = -1
     @Volatile var appCursor = false
@@ -100,31 +105,54 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         }
     }
 
-    /** Текст с экранной клавиатуры. Учитывает залипшие Ctrl и Alt. */
-    fun sendText(text: String) {
+    /** Незакреплённые модификаторы действуют на одно нажатие. */
+    private fun releaseModifiers() {
+        if (!ctrlLock) ctrl = false
+        if (!altLock) alt = false
+        if (!shiftLock) shift = false
+    }
+
+    /** Текст с клавиатуры. `hwCtrl` и `hwAlt` — удерживаемые клавиши физической клавиатуры. */
+    fun sendText(text: String, hwCtrl: Boolean = false, hwAlt: Boolean = false) {
         var out = text.toByteArray(Charsets.UTF_8)
-        if (ctrl && text.length == 1) {
+        if ((ctrl || hwCtrl) && text.length == 1) {
             val c = text[0]
             val code = when (c) { in 'a'..'z' -> c - 'a' + 1; in 'A'..'Z' -> c - 'A' + 1; '[' -> 27; '\\' -> 28; ']' -> 29; ' ', '@' -> 0; '^' -> 30; '_', '/' -> 31; else -> -1 }
             if (code >= 0) out = byteArrayOf(code.toByte())
         }
-        if (alt) out = byteArrayOf(0x1b) + out
-        if (ctrl || alt) { ctrl = false; alt = false }
+        if (alt || hwAlt) out = byteArrayOf(0x1b) + out
+        releaseModifiers()
         send(out)
     }
 
-    fun sendKey(key: Key) {
-        val csi = if (appCursor) "\u001bO" else "\u001b["
+    /** Ctrl+C, Ctrl+D и подобные одним касанием, независимо от залипших модификаторов. */
+    fun sendControl(letter: Char) = send(byteArrayOf((letter.lowercaseChar() - 'a' + 1).toByte()))
+
+    /** Специальные клавиши с модификаторами по правилам xterm: CSI 1;m X и CSI n;m ~. */
+    fun sendKey(key: Key, hwShift: Boolean = false, hwCtrl: Boolean = false, hwAlt: Boolean = false) {
+        val sh = shift || hwShift
+        val al = alt || hwAlt
+        val mod = 1 + (if (sh) 1 else 0) + (if (al) 2 else 0) + (if (ctrl || hwCtrl) 4 else 0)
+        fun letter(c: Char, ss3: Boolean) = if (mod > 1) "\u001b[1;$mod$c" else if (ss3) "\u001bO$c" else "\u001b[$c"
+        fun tilde(n: Int) = if (mod > 1) "\u001b[$n;$mod~" else "\u001b[$n~"
+        // У этих клавиш нет своей формы с модификаторами: Alt передаётся префиксом ESC.
+        fun plain(x: String) = if (al) "\u001b$x" else x
         val s = when (key) {
-            Key.Esc -> "\u001b"; Key.Tab -> "\t"; Key.Enter -> "\r"; Key.Backspace -> "\u007f"
-            Key.Up -> csi + "A"; Key.Down -> csi + "B"; Key.Right -> csi + "C"; Key.Left -> csi + "D"
-            Key.Home -> csi + "H"; Key.End -> csi + "F"
-            Key.PgUp -> "\u001b[5~"; Key.PgDn -> "\u001b[6~"; Key.Del -> "\u001b[3~"; Key.Ins -> "\u001b[2~"
-            Key.ShiftTab -> "\u001b[Z"
+            Key.Esc -> plain("\u001b")
+            Key.Tab -> plain(if (sh) "\u001b[Z" else "\t")
+            Key.ShiftTab -> plain("\u001b[Z")
+            Key.Enter -> plain("\r")
+            Key.Backspace -> plain(if (ctrl || hwCtrl) "\u0008" else "\u007f")
+            Key.Up -> letter('A', appCursor); Key.Down -> letter('B', appCursor)
+            Key.Right -> letter('C', appCursor); Key.Left -> letter('D', appCursor)
+            Key.Home -> letter('H', appCursor); Key.End -> letter('F', appCursor)
+            Key.PgUp -> tilde(5); Key.PgDn -> tilde(6); Key.Del -> tilde(3); Key.Ins -> tilde(2)
+            Key.F1 -> letter('P', true); Key.F2 -> letter('Q', true); Key.F3 -> letter('R', true); Key.F4 -> letter('S', true)
+            Key.F5 -> tilde(15); Key.F6 -> tilde(17); Key.F7 -> tilde(18); Key.F8 -> tilde(19)
+            Key.F9 -> tilde(20); Key.F10 -> tilde(21); Key.F11 -> tilde(23); Key.F12 -> tilde(24)
         }
-        val b = if (alt) "\u001b$s" else s
-        alt = false; ctrl = false
-        send(b.toByteArray())
+        releaseModifiers()
+        send(s.toByteArray())
     }
 
     /** Переводы строк приводятся к одному виду, управляющие символы удаляются: иначе вставка могла бы
@@ -147,5 +175,5 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         writer.shutdown()
     }
 
-    enum class Key { Esc, Tab, ShiftTab, Enter, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Del, Ins }
+    enum class Key { Esc, Tab, ShiftTab, Enter, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Del, Ins, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12 }
 }
