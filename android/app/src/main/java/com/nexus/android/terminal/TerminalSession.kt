@@ -20,6 +20,12 @@ enum class Modifier3 {
     fun used() = if (this == Once) Off else this
 }
 
+/** Что прокручивает палец: по состоянию терминала, всегда локальную историю или программу на сервере. */
+enum class ScrollMode(val title: String) {
+    Auto("⇅авто"), History("⇅ист."), App("⇅прогр.");
+    fun next() = entries[(ordinal + 1) % entries.size]
+}
+
 class PendingPaste(val text: String, val enter: Boolean, val onSent: () -> Unit)
 
 /** Вкладка терминала: оболочка на сервере и состояние ввода. Рисует её TerminalCanvasView. */
@@ -40,7 +46,9 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
     @Volatile var appCursor = false
     @Volatile var bracketed = false
     @Volatile var mouse = false
-    @Volatile var scrollOffset = 0
+    /** На сколько строк экран отмотан от конца истории. */
+    var scrollOffset by mutableStateOf(0)
+    var scrollMode by mutableStateOf(ScrollMode.Auto)
     @Volatile var cols = 0
     @Volatile var rows = 0
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "nexus-term-write").apply { isDaemon = true } }
@@ -88,6 +96,11 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         NativeCore.obj("shell.text", json("shell" to shellId, "c0" to c0, "r0" to r0, "c1" to c1, "r1" to r1)).optString("text")
 
     fun scroll(delta: Int) { if (shellId >= 0) writer.execute { runCatching { scrollOffset = NativeCore.obj("shell.scroll", json("shell" to shellId, "delta" to delta)).optInt("offset") } } }
+
+    fun scrollToBottom() {
+        val sid = shellId
+        if (sid >= 0) writer.execute { runCatching { NativeCore.obj("shell.scroll", json("shell" to sid, "bottom" to true)); scrollOffset = 0 } }
+    }
 
     /** Щелчок или колесо мыши в клетке экрана: действует, только когда программа на сервере включила мышь. */
     fun mouseEvent(action: String, col: Int, row: Int) {

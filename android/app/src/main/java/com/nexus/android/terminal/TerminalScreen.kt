@@ -115,6 +115,12 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
                     Text(session.failure ?: "Сеанс завершён", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 13.sp)
                 }
             }
+            if (session.scrollOffset > 0) {
+                SmallFloatingActionButton(
+                    onClick = { session.scrollToBottom() },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                ) { Text("↓ ${session.scrollOffset}", Modifier.padding(horizontal = 8.dp), fontSize = 12.sp) }
+            }
             selected?.let { text ->
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),

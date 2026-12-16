@@ -116,6 +116,7 @@ fun KeyPanel(s: TerminalSession, onKeyboard: () -> Unit, onPaste: () -> Unit) {
                 PanelKey(m.label, hold = { editing = i }) { if (m.enter) s.paste(m.text, enter = true) else s.paste(m.text) }
             }
             val tools = listOf(PanelKey("+") { editing = -1 },
+                PanelKey(s.scrollMode.title) { s.scrollMode = s.scrollMode.next() },
                 PanelKey("Экспорт") { copyMacros(ctx, prefs) },
                 PanelKey("Импорт") { importMacros(ctx, prefs) },
                 PanelKey(if (prefs.haptics) "Вибро✓" else "Вибро") { prefs.toggleHaptics() })

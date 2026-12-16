@@ -9,6 +9,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.widget.OverScroller
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -173,7 +174,7 @@ class TerminalCanvasView(context: Context) : View(context) {
     })
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onDown(e: MotionEvent) = true
+        override fun onDown(e: MotionEvent): Boolean { fling.forceFinished(true); return true }
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             clearSelection()
             val ses = session
@@ -194,21 +195,51 @@ class TerminalCanvasView(context: Context) : View(context) {
         }
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
             if (selecting || scaleDetector.isInProgress) return false
-            scrollAcc += -dy
-            val lines = (scrollAcc / cellH).toInt()
-            if (lines != 0) {
-                scrollAcc -= lines * cellH
-                val ses = session
-                if (ses != null && ses.mouse) {
-                    val c = cellAt(e2.x, e2.y)
-                    repeat(min(abs(lines), 5)) { ses.mouseEvent(if (lines > 0) "wheelUp" else "wheelDown", c[0], c[1]) }
-                } else if (snap?.alt == true) {
-                    repeat(min(abs(lines), 5)) { ses?.sendKey(if (lines > 0) TerminalSession.Key.Up else TerminalSession.Key.Down) }
-                } else ses?.scroll(-lines)
-            }
+            scrollBy(-dy, e2.x, e2.y)
+            return true
+        }
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+            // Инерция только у своей истории: программе на сервере она наслала бы лишних событий.
+            if (selecting || scaleDetector.isInProgress || scrollsApp()) return false
+            flingY = 0
+            fling.fling(0, 0, 0, vy.toInt(), 0, 0, Int.MIN_VALUE / 2, Int.MAX_VALUE / 2)
+            postOnAnimation(flingStep)
             return true
         }
     })
+
+    private val fling = OverScroller(context)
+    private var flingY = 0
+    private val flingStep: Runnable = object : Runnable {
+        override fun run() {
+            if (!fling.computeScrollOffset()) return
+            scrollBy((fling.currY - flingY).toFloat(), 0f, 0f)
+            flingY = fling.currY
+            postOnAnimation(this)
+        }
+    }
+
+    private fun scrollsApp(): Boolean {
+        val ses = session ?: return false
+        return when (ses.scrollMode) {
+            ScrollMode.History -> false
+            ScrollMode.App -> true
+            ScrollMode.Auto -> ses.mouse || snap?.alt == true
+        }
+    }
+
+    private fun scrollBy(pixels: Float, x: Float, y: Float) {
+        scrollAcc += pixels
+        val lines = (scrollAcc / cellH).toInt()
+        if (lines == 0) return
+        scrollAcc -= lines * cellH
+        val ses = session ?: return
+        if (!scrollsApp()) ses.scroll(-lines)
+        else if (ses.mouse) {
+            val c = cellAt(x, y)
+            repeat(min(abs(lines), 5)) { ses.mouseEvent(if (lines > 0) "wheelUp" else "wheelDown", c[0], c[1]) }
+        } else repeat(min(abs(lines), 5)) { ses.sendKey(if (lines > 0) TerminalSession.Key.Up else TerminalSession.Key.Down) }
+    }
 
     private fun cellAt(x: Float, y: Float): IntArray {
         val s = snap
