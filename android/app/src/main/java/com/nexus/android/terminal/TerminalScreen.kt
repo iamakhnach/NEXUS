@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.nexus.android.core.NativeCore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,13 +76,13 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
         }
     }
 
-    session.pendingPaste?.let { text ->
-        val lines = text.count { it == '\n' } + 1
+    session.pendingPaste?.let { p ->
+        val lines = p.text.count { it == '\n' } + 1
         AlertDialog(
             onDismissRequest = { session.pendingPaste = null },
-            title = { Text("Вставить $lines строк?") },
-            text = { Text("Строки выполнятся как команды сразу после вставки.\n\n" + text.take(400), fontFamily = FontFamily.Monospace, fontSize = 12.sp) },
-            confirmButton = { TextButton(onClick = { session.pendingPaste = null; session.paste(text, force = true) }) { Text("Вставить") } },
+            title = { Text(if (lines > 1) "Вставить $lines строк?" else "Вставить текст с управляющими кодами?") },
+            text = { Text("Строки могут выполниться как команды сразу после вставки.\n\n" + p.text.take(400), fontFamily = FontFamily.Monospace, fontSize = 12.sp) },
+            confirmButton = { TextButton(onClick = { session.pendingPaste = null; session.paste(p.text, force = true, enter = p.enter, onSent = p.onSent) }) { Text("Вставить") } },
             dismissButton = { TextButton(onClick = { session.pendingPaste = null }) { Text("Отмена") } },
         )
     }
@@ -93,9 +94,17 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
                 factory = { c ->
                     TerminalCanvasView(c).also { tv ->
                         tv.session = session
+                        var resizing: Job? = null
                         tv.onGeometry = { cols, rows, cw, ch ->
-                            scope.launch {
-                                if (session.shellId < 0 && !session.closed) session.open(cols, rows, cw, ch) else session.resize(cols, rows, cw, ch)
+                            // Клавиатура и редактор меняют высоту плавно: на сервер уходит только последний размер.
+                            resizing?.cancel()
+                            resizing = scope.launch {
+                                if (session.shellId >= 0) delay(150)
+                                // Отменить можно только ожидание: начатое открытие и изменение размера доводятся до конца.
+                                scope.launch {
+                                    if (session.shellId < 0 && !session.closed) session.open(cols, rows, cw, ch)
+                                    session.resize(cols, rows, cw, ch)
+                                }
                             }
                         }
                         tv.onSelection = { selected = it }
@@ -119,6 +128,7 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (session.editorOpen) InputEditor(session)
         ExtraKeys(session, onKeyboard = { view?.showKeyboard() }, onPaste = {
             val t = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
             if (!t.isNullOrEmpty()) session.paste(t)
@@ -132,7 +142,8 @@ private fun ExtraKeys(s: TerminalSession, onKeyboard: () -> Unit, onPaste: () ->
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        K("⌨") { onKeyboard() }
+        K("✎", on = s.editorOpen) { s.editorOpen = !s.editorOpen; if (!s.editorOpen) onKeyboard() }
+        K("⌨") { s.editorOpen = false; onKeyboard() }
         K("Esc") { s.sendKey(TerminalSession.Key.Esc) }
         K("Tab") { s.sendKey(TerminalSession.Key.Tab) }
         K(if (s.ctrl == Modifier3.Locked) "Ctrl•" else "Ctrl", on = s.ctrl.on) { s.ctrl = s.ctrl.next() }

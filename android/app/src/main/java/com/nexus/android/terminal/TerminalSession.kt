@@ -20,6 +20,8 @@ enum class Modifier3 {
     fun used() = if (this == Once) Off else this
 }
 
+class PendingPaste(val text: String, val enter: Boolean, val onSent: () -> Unit)
+
 /** Вкладка терминала: оболочка на сервере и состояние ввода. Рисует её TerminalCanvasView. */
 class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean, private var history: String = "") {
     var title by mutableStateOf(name)
@@ -29,7 +31,10 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
     var alt by mutableStateOf(Modifier3.Off)
     var shift by mutableStateOf(Modifier3.Off)
     /** Вставка, ожидающая подтверждения пользователя. */
-    var pendingPaste by mutableStateOf<String?>(null)
+    var pendingPaste by mutableStateOf<PendingPaste?>(null)
+    /** Открыт редактор ввода (иначе ввод идёт прямо в терминал). */
+    var editorOpen by mutableStateOf(false)
+    val draft = Draft()
 
     @Volatile var shellId = -1
     @Volatile var appCursor = false
@@ -132,10 +137,25 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         input("shell.key", json("name" to name, "mods" to (consumeModifiers() or extra)))
     }
 
-    /** Опасная вставка (несколько строк без bracketed paste) не уходит без подтверждения. */
-    fun paste(text: String, force: Boolean = false) {
+    /**
+     * Вставка, при `enter` — с нажатием Enter после неё. Опасная вставка (несколько строк без bracketed paste)
+     * не уходит без подтверждения.
+     */
+    fun paste(text: String, force: Boolean = false, enter: Boolean = false, onSent: () -> Unit = {}) {
         if (text.isEmpty()) return
-        input("shell.paste", json("text" to text, "force" to force)) { if (!it.optBoolean("sent", true)) pendingPaste = text }
+        input("shell.paste", json("text" to text, "force" to force)) {
+            if (!it.optBoolean("sent", true)) pendingPaste = PendingPaste(text, enter, onSent)
+            else {
+                if (enter) NativeCore.obj("shell.key", json("shell" to shellId, "name" to "Enter", "mods" to 0))
+                onSent()
+            }
+        }
+    }
+
+    /** Черновик очищается только после того, как текст действительно ушёл. */
+    fun sendDraft(enter: Boolean) {
+        val text = draft.value.text
+        paste(text, enter = enter) { android.os.Handler(android.os.Looper.getMainLooper()).post { if (draft.value.text == text) draft.clear() } }
     }
 
     fun close() {
