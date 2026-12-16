@@ -9,6 +9,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.widget.OverScroller
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -20,7 +21,6 @@ import kotlin.math.min
 class TerminalCanvasView(context: Context) : View(context) {
     var session: TerminalSession? = null
     var onGeometry: ((cols: Int, rows: Int, cw: Int, ch: Int) -> Unit)? = null
-    var onSelection: ((String?) -> Unit)? = null
     var onTap: (() -> Unit)? = null
 
     private var snap: Snapshot? = null
@@ -44,10 +44,10 @@ class TerminalCanvasView(context: Context) : View(context) {
     }
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    // Выделение в координатах видимого экрана.
-    private var selStart: IntArray? = null
-    private var selEnd: IntArray? = null
+    // Само выделение живёт в ядре (по всей истории); здесь только участки видимых строк.
+    private var spans: List<IntArray> = emptyList()
     private var selecting = false
+    private var lastTouch = floatArrayOf(0f, 0f)
     private var scrollAcc = 0f
     private var cursorOn = true
 
@@ -123,15 +123,9 @@ class TerminalCanvasView(context: Context) : View(context) {
         }
         drawImages(canvas, s, below = false)
         // Выделение
-        val a = selStart; val e = selEnd
-        if (a != null && e != null) {
+        if (spans.isNotEmpty()) {
             fill.color = 0x553D8BFF
-            val (s0, s1) = ordered(a, e)
-            for (r in s0[1]..s1[1]) {
-                val c0 = if (r == s0[1]) s0[0] else 0
-                val c1 = if (r == s1[1]) s1[0] else cols - 1
-                canvas.drawRect(c0 * cellW, r * cellH, (c1 + 1) * cellW, (r + 1) * cellH, fill)
-            }
+            for (p in spans) canvas.drawRect(p[1] * cellW, p[0] * cellH, p[2] * cellW, (p[0] + 1) * cellH, fill)
         }
         // Курсор
         if (!s.cursorHidden && (cursorOn || !hasFocus()) && s.cursorY < rows && session?.scrollOffset == 0) {
@@ -173,7 +167,7 @@ class TerminalCanvasView(context: Context) : View(context) {
     })
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onDown(e: MotionEvent) = true
+        override fun onDown(e: MotionEvent): Boolean { fling.forceFinished(true); return true }
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             clearSelection()
             val ses = session
@@ -187,28 +181,60 @@ class TerminalCanvasView(context: Context) : View(context) {
         }
         override fun onLongPress(e: MotionEvent) {
             val p = cellAt(e.x, e.y)
-            selStart = p; selEnd = p; selecting = true
+            selecting = true; lastTouch = floatArrayOf(e.x, e.y)
+            session?.select(0, p[0], p[1], mode = 1)
+            postDelayed(edgeScroll, 80)
             parent?.requestDisallowInterceptTouchEvent(true)
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             invalidate()
         }
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
             if (selecting || scaleDetector.isInProgress) return false
-            scrollAcc += -dy
-            val lines = (scrollAcc / cellH).toInt()
-            if (lines != 0) {
-                scrollAcc -= lines * cellH
-                val ses = session
-                if (ses != null && ses.mouse) {
-                    val c = cellAt(e2.x, e2.y)
-                    repeat(min(abs(lines), 5)) { ses.mouseEvent(if (lines > 0) "wheelUp" else "wheelDown", c[0], c[1]) }
-                } else if (snap?.alt == true) {
-                    repeat(min(abs(lines), 5)) { ses?.sendKey(if (lines > 0) TerminalSession.Key.Up else TerminalSession.Key.Down) }
-                } else ses?.scroll(-lines)
-            }
+            scrollBy(-dy, e2.x, e2.y)
+            return true
+        }
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+            // Инерция только у своей истории: программе на сервере она наслала бы лишних событий.
+            if (selecting || scaleDetector.isInProgress || scrollsApp()) return false
+            flingY = 0
+            fling.fling(0, 0, 0, vy.toInt(), 0, 0, Int.MIN_VALUE / 2, Int.MAX_VALUE / 2)
+            postOnAnimation(flingStep)
             return true
         }
     })
+
+    private val fling = OverScroller(context)
+    private var flingY = 0
+    private val flingStep: Runnable = object : Runnable {
+        override fun run() {
+            if (!fling.computeScrollOffset()) return
+            scrollBy((fling.currY - flingY).toFloat(), 0f, 0f)
+            flingY = fling.currY
+            postOnAnimation(this)
+        }
+    }
+
+    private fun scrollsApp(): Boolean {
+        val ses = session ?: return false
+        return when (ses.scrollMode) {
+            ScrollMode.History -> false
+            ScrollMode.App -> true
+            ScrollMode.Auto -> ses.mouse || snap?.alt == true
+        }
+    }
+
+    private fun scrollBy(pixels: Float, x: Float, y: Float) {
+        scrollAcc += pixels
+        val lines = (scrollAcc / cellH).toInt()
+        if (lines == 0) return
+        scrollAcc -= lines * cellH
+        val ses = session ?: return
+        if (!scrollsApp()) ses.scroll(-lines)
+        else if (ses.mouse) {
+            val c = cellAt(x, y)
+            repeat(min(abs(lines), 5)) { ses.mouseEvent(if (lines > 0) "wheelUp" else "wheelDown", c[0], c[1]) }
+        } else repeat(min(abs(lines), 5)) { ses.sendKey(if (lines > 0) TerminalSession.Key.Up else TerminalSession.Key.Down) }
+    }
 
     private fun cellAt(x: Float, y: Float): IntArray {
         val s = snap
@@ -217,28 +243,37 @@ class TerminalCanvasView(context: Context) : View(context) {
         return intArrayOf(c, r)
     }
 
-    private fun ordered(a: IntArray, b: IntArray): Pair<IntArray, IntArray> =
-        if (a[1] < b[1] || (a[1] == b[1] && a[0] <= b[0])) a to b else b to a
+    fun setSelection(next: List<IntArray>) { if (next !== spans) { spans = next; invalidate() } }
 
-    fun clearSelection() { if (selStart != null) { selStart = null; selEnd = null; selecting = false; onSelection?.invoke(null); invalidate() } }
+    fun clearSelection() { selecting = false; if (session?.hasSelection == true) session?.select(2) }
+
+    private fun extendSelection() {
+        val p = cellAt(lastTouch[0], lastTouch[1])
+        session?.select(1, p[0], p[1], mode = 1)
+    }
+
+    /** Палец у края во время выделения: история прокручивается, выделение тянется следом. */
+    private val edgeScroll: Runnable = object : Runnable {
+        override fun run() {
+            if (!selecting) return
+            val step = if (lastTouch[1] < cellH * 1.5f) -1 else if (lastTouch[1] > height - cellH * 1.5f) 1 else 0
+            if (step != 0) { session?.scroll(step); extendSelection() }
+            postDelayed(this, 80)
+        }
+    }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(ev)
         if (!scaleDetector.isInProgress) gestures.onTouchEvent(ev)
         if (selecting) {
             when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> { selEnd = cellAt(ev.x, ev.y); invalidate() }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    selecting = false
-                    val a = selStart; val e = selEnd; val ses = session
-                    if (a != null && e != null && ses != null) {
-                        val (s0, s1) = ordered(a, e)
-                        Thread {
-                            val text = runCatching { ses.selectedText(s0[0], s0[1], s1[0], s1[1]) }.getOrDefault("")
-                            post { onSelection?.invoke(text.ifEmpty { null }) }
-                        }.start()
+                MotionEvent.ACTION_MOVE -> {
+                    // Дрожание пальца сразу после долгого нажатия не должно менять выбранное слово.
+                    if (abs(ev.x - lastTouch[0]) > cellW || abs(ev.y - lastTouch[1]) > cellH / 2) {
+                        lastTouch = floatArrayOf(ev.x, ev.y); extendSelection()
                     }
                 }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> selecting = false
             }
         }
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) scrollAcc = 0f
@@ -272,7 +307,8 @@ class TerminalCanvasView(context: Context) : View(context) {
             private fun replaceComposing(text: CharSequence) {
                 val ses = session ?: return
                 val t = text.toString()
-                if (composing.isNotEmpty()) repeat(composing.codePointCount(0, composing.length)) { ses.sendKey(TerminalSession.Key.Backspace) }
+                // Стираем по кодовым точкам: эмодзи занимает две единицы UTF-16, но это один символ.
+                if (composing.isNotEmpty()) repeat(composing.codePointCount(0, composing.length)) { ses.sendNamed("Backspace") }
                 if (t.isNotEmpty()) ses.sendText(t)
             }
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean { replaceComposing(text); composing = ""; return true }
@@ -306,32 +342,23 @@ class TerminalCanvasView(context: Context) : View(context) {
             KeyEvent.KEYCODE_PAGE_UP -> TerminalSession.Key.PgUp
             KeyEvent.KEYCODE_PAGE_DOWN -> TerminalSession.Key.PgDn
             KeyEvent.KEYCODE_INSERT -> TerminalSession.Key.Ins
-            KeyEvent.KEYCODE_F1 -> TerminalSession.Key.F1
-            KeyEvent.KEYCODE_F2 -> TerminalSession.Key.F2
-            KeyEvent.KEYCODE_F3 -> TerminalSession.Key.F3
-            KeyEvent.KEYCODE_F4 -> TerminalSession.Key.F4
-            KeyEvent.KEYCODE_F5 -> TerminalSession.Key.F5
-            KeyEvent.KEYCODE_F6 -> TerminalSession.Key.F6
-            KeyEvent.KEYCODE_F7 -> TerminalSession.Key.F7
-            KeyEvent.KEYCODE_F8 -> TerminalSession.Key.F8
-            KeyEvent.KEYCODE_F9 -> TerminalSession.Key.F9
-            KeyEvent.KEYCODE_F10 -> TerminalSession.Key.F10
-            KeyEvent.KEYCODE_F11 -> TerminalSession.Key.F11
-            KeyEvent.KEYCODE_F12 -> TerminalSession.Key.F12
             else -> null
         }
-        if (key != null) { s.sendKey(key, e.isShiftPressed, e.isCtrlPressed, e.isAltPressed); return true }
+        val mods = (if (e.isShiftPressed) 1 else 0) or (if (e.isAltPressed) 2 else 0) or (if (e.isCtrlPressed) 4 else 0)
+        if (key != null) { s.sendKey(key, mods); return true }
+        if (e.keyCode in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12) { s.sendNamed("F${e.keyCode - KeyEvent.KEYCODE_F1 + 1}", mods); return true }
         // Символ берётся без Ctrl и Alt: с ними раскладка обычно не даёт ничего.
         var uc = e.getUnicodeChar(e.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv())
-        var alt = e.isAltPressed
+        // Shift уже учтён в самом символе.
+        var extra = mods and 1.inv()
         // Правый Alt (AltGr) на многих раскладках набирает отдельные символы.
         if (e.metaState and KeyEvent.META_ALT_RIGHT_ON != 0 && !e.isCtrlPressed && e.unicodeChar != 0 && e.unicodeChar != uc) {
-            uc = e.unicodeChar; alt = false
+            uc = e.unicodeChar; extra = 0
         }
         // Ctrl в нелатинской раскладке: сочетание определяется по самой клавише.
         if (e.isCtrlPressed && uc > 127 && e.keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) uc = 'a'.code + (e.keyCode - KeyEvent.KEYCODE_A)
         if (uc == 0 || e.keyCode == KeyEvent.KEYCODE_UNKNOWN) return false
-        s.sendText(String(Character.toChars(uc and KeyCharacterMap.COMBINING_ACCENT_MASK.inv())), e.isCtrlPressed, alt)
+        s.sendText(String(Character.toChars(uc and KeyCharacterMap.COMBINING_ACCENT_MASK.inv())), extra)
         return true
     }
 

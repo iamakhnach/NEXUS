@@ -211,5 +211,76 @@ do {
     check("история восстанавливается, управляющие коды не исполняются", b.historyText().hasPrefix("строка 1\n") && b.historyText().contains("[2J") && b.historyText().contains("прежний сеанс"), b.historyText())
 }
 
+// Ввод: клавиши с модификаторами и вставка кодируются по режимам программы.
+do {
+    var sent = ""
+    let t = TerminalEngine(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16)
+    t.onSend = { sent += String(decoding: $0, as: UTF8.self) }
+    func key(_ name: String, _ mods: Int = 0, _ expected: String, _ label: String) {
+        sent = ""; t.sendKey(name, modifiers: mods)
+        check(label, sent == expected, sent.debugDescription)
+    }
+    key("ArrowUp", 0, "\u{1b}[A", "стрелка вверх")
+    key("ArrowLeft", 4, "\u{1b}[1;5D", "Ctrl+←")
+    key("ArrowRight", 3, "\u{1b}[1;4C", "Shift+Alt+→")
+    key("Home", 0, "\u{1b}[H", "Home")
+    key("Delete", 0, "\u{1b}[3~", "Delete")
+    key("Insert", 0, "\u{1b}[2~", "Insert")
+    key("PageUp", 0, "\u{1b}[5~", "PageUp")
+    key("F1", 0, "\u{1b}OP", "F1")
+    key("F5", 0, "\u{1b}[15~", "F5")
+    key("F12", 4, "\u{1b}[24;5~", "Ctrl+F12")
+    key("Tab", 1, "\u{1b}[Z", "Shift+Tab")
+    key("Enter", 0, "\r", "Enter")
+    key("Backspace", 0, "\u{7f}", "Backspace")
+    key("Escape", 0, "\u{1b}", "Esc")
+    key("c", 4, "\u{3}", "Ctrl+C")
+    key("d", 4, "\u{4}", "Ctrl+D")
+    key("z", 4, "\u{1a}", "Ctrl+Z")
+    key("x", 2, "\u{1b}x", "Alt+X")
+    key("c", 6, "\u{1b}\u{3}", "Ctrl+Alt+C")
+    key("я", 0, "я", "символ без модификаторов — текст")
+    t.feed([UInt8]("\u{1b}[?1h".utf8))
+    key("ArrowUp", 0, "\u{1b}OA", "application cursor")
+    t.feed([UInt8]("\u{1b}[?1l".utf8))
+
+    sent = ""; t.sendText("привет 👍")
+    check("набор текста", sent == "привет 👍", sent.debugDescription)
+    sent = ""
+    check("одна строка вставляется", t.paste("ls -la") && sent == "ls -la", sent.debugDescription)
+    sent = ""
+    check("несколько строк без bracketed paste требуют подтверждения", !t.paste("a\nb") && sent.isEmpty, sent.debugDescription)
+    check("после подтверждения строки уходят с CR", t.paste("a\r\nb", allowUnsafe: true) && sent == "a\rb", sent.debugDescription)
+    t.feed([UInt8]("\u{1b}[?2004h".utf8))
+    sent = ""
+    check("bracketed paste", t.paste("a\nb") && sent == "\u{1b}[200~a\nb\u{1b}[201~", sent.debugDescription)
+    sent = ""
+    check("конец вставки внутри текста отклоняется", !t.paste("x\u{1b}[201~rm -rf /\n") && sent.isEmpty, sent.debugDescription)
+    check("и вырезается даже после подтверждения", t.paste("x\u{1b}[201~y", allowUnsafe: true) && sent == "\u{1b}[200~x [201~y\u{1b}[201~", sent.debugDescription)
+}
+
+// Выделение по всей истории и поиск.
+do {
+    let t = TerminalEngine(cols: 20, rows: 4, cellWidth: 8, cellHeight: 16)
+    let long = String(repeating: "а", count: 30)
+    t.feed([UInt8](("первая строка\r\n" + long + "\r\n" + (1...10).map { "номер \($0)" }.joined(separator: "\r\n")).utf8))
+    check("без выделения участков нет", t.selectionSpans == nil && t.selectionText.isEmpty)
+    t.select(action: 3)
+    check("всё: вся история, мягкий перенос склеен", t.selectionText.hasPrefix("первая строка\n" + long + "\nномер 1\n"), t.selectionText.debugDescription)
+    t.select(action: 2)
+    t.select(action: 0, col: 1, row: 3, mode: 1)
+    check("выделение слова", t.selectionText == "номер", t.selectionText.debugDescription)
+    t.select(action: 0, col: 2, row: 2, mode: 2)
+    check("выделение строки", t.selectionText.trimmingCharacters(in: .whitespacesAndNewlines) == "номер 9", t.selectionText.debugDescription)
+    t.feed([UInt8]("\r\nещё".utf8))
+    check("новый вывод не сбивает выделение", t.selectionText.trimmingCharacters(in: .whitespacesAndNewlines) == "номер 9", t.selectionText.debugDescription)
+    t.select(action: 2)
+    let found = t.find("первая", forward: false)
+    check("поиск находит за пределами экрана и прокручивает", found?.total == 1 && t.scrollOffset > 0 && t.selectionText == "первая" && t.selectionSpans?.first?[1] == 0, "\(String(describing: found)) \(t.selectionText)")
+    check("поиск без совпадений", t.find("нет такого", forward: true) == nil && t.selectionSpans == nil)
+    let many = t.find("номер", forward: true), next = t.find("номер", forward: true)
+    check("переход между совпадениями", many?.total == 10 && next?.index != many?.index, "\(String(describing: many)) \(String(describing: next))")
+}
+
 print(failed == 0 ? "\nВсе проверки пройдены (\(total))" : "\nПровалено: \(failed) из \(total)")
 exit(failed == 0 ? 0 : 1)

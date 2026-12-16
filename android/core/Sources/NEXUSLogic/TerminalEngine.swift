@@ -6,6 +6,9 @@ import CStb
 /// ответы терминала (DA, XTSMGRAPHICS, Kitty `a=q`) уходят через `onSend`.
 public final class TerminalEngine: TerminalDelegate, @unchecked Sendable {
     public private(set) var terminal: Terminal!
+    // Есть только пока есть выделение или идёт поиск: зарегистрированное выделение замедляет разбор вывода в разы.
+    private var selection: SelectionService?
+    private var search: TerminalTextSearch?
     private let lock = NSLock()
     private var cellW: Int
     private var cellH: Int
@@ -67,16 +70,39 @@ public final class TerminalEngine: TerminalDelegate, @unchecked Sendable {
     public var title: String { lock.lock(); defer { lock.unlock() }; return _title }
     public var bellCount: Int { lock.lock(); defer { lock.unlock() }; return _bell }
 
+    private let selectionLock = NSLock()
+    private func withSelectionLock<T>(_ body: () -> T) -> T { selectionLock.lock(); defer { selectionLock.unlock() }; return body() }
+
+    private func activeSelection() -> SelectionService {
+        if let selection { return selection }
+        let s = SelectionService(terminal: terminal)
+        selection = s
+        return s
+    }
+
+    private func dropSelection() {
+        if let selection { terminal.terminalLock.withLock { selection.selectNone() } }
+        selection = nil
+        search = nil
+    }
+
     private func bump() { lock.lock(); _version &+= 1; lock.unlock() }
 
     public func feed(_ bytes: [UInt8]) {
-        terminal.terminalLock.withLock { terminal.feed(buffer: bytes[...]) }
+        // Выделение снимается, только если выделенный текст изменился.
+        withSelectionLock {
+            if let selection, selection.active { terminal.feedPreservingSelection(bytes[...], selection: selection) }
+            else { terminal.terminalLock.withLock { terminal.feed(buffer: bytes[...]) } }
+        }
         bump()
     }
 
     public func resize(cols: Int, rows: Int, cellWidth: Int, cellHeight: Int) {
         lock.lock(); cellW = max(1, cellWidth); cellH = max(1, cellHeight); lock.unlock()
-        terminal.terminalLock.withLock { terminal.resize(cols: max(2, cols), rows: max(1, rows)) }
+        withSelectionLock {
+            dropSelection()
+            terminal.terminalLock.withLock { terminal.resize(cols: max(2, cols), rows: max(1, rows)) }
+        }
         bump()
     }
 
@@ -112,21 +138,38 @@ public final class TerminalEngine: TerminalDelegate, @unchecked Sendable {
         return d
     }
 
-    /// Текст выделенной области (для копирования).
-    public func selectedText(startCol: Int, startRow: Int, endCol: Int, endRow: Int) -> String {
-        terminal.terminalLock.withLock {
-            var lines: [String] = []
-            let (r0, r1) = (min(startRow, endRow), max(startRow, endRow))
-            for row in r0...r1 {
-                guard let line = terminal.getLine(row: row) else { continue }
-                let from = row == r0 ? (startRow <= endRow ? startCol : endCol) : 0
-                let to = row == r1 ? (startRow <= endRow ? endCol : startCol) : terminal.cols - 1
-                var s = ""
-                if from <= to { for c in max(0, from)...min(terminal.cols - 1, to) { s.append(line[c].getCharacter()) } }
-                lines.append(s.replacingOccurrences(of: "\0", with: " ").replacingTrailingSpaces())
-            }
-            return lines.joined(separator: "\n")
+    /// Выделение по всему буферу: действия начать (0), продлить (1), снять (2), всё (3); строка — видимая.
+    /// Режим начала: 0 — символы, 1 — слово, 2 — строка.
+    public func select(action: Int, col: Int = 0, row: Int = 0, mode: Int = 0) {
+        let c = terminal.terminalLock.withLock { max(0, min(col, terminal.cols - 1)) }
+        let r = terminal.terminalLock.withLock { max(0, min(row, terminal.rows - 1)) }
+        withSelectionLock {
+            if action == 2 { dropSelection() }
+            else { _ = terminal.updateSelection(activeSelection(), action: UInt32(action), column: c, row: r, mode: UInt32(mode)) }
         }
+        bump()
+    }
+
+    /// Выделенные участки видимых строк: (строка, первый столбец, столбец за последним). `nil` — выделения нет.
+    public var selectionSpans: [[Int]]? {
+        guard let state = withSelectionLock({ selection.map { terminal.selectionState($0) } }), state.active else { return nil }
+        return state.spans.map { [$0.row, $0.startColumn, $0.endColumn] }
+    }
+
+    /// Текст выделения: мягкие переносы склеены.
+    public var selectionText: String {
+        withSelectionLock { selection.map { terminal.selectionText($0).replacingOccurrences(of: "\0", with: " ") } ?? "" }
+    }
+
+    /// Поиск по истории: найденное выделяется и показывается.
+    public func find(_ term: String, forward: Bool) -> (index: Int, total: Int)? {
+        let r = withSelectionLock {
+            let service = search ?? TerminalTextSearch(terminal: terminal)
+            search = service
+            return service.find(term, forward: forward, selection: activeSelection())
+        }
+        bump()
+        return r
     }
 
     /// Прокрутка истории: delta < 0 — вверх. Возвращает, на сколько строк окно отстоит от низа.

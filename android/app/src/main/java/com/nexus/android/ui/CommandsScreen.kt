@@ -90,7 +90,7 @@ fun CommandsScreen(m: AppModel, conn: Connection, openTerminal: () -> Unit) {
                     openTerminal()
                     var waited = 0
                     while (t.shellId < 0 && !t.closed && waited < 50) { kotlinx.coroutines.delay(100); waited++ }
-                    t.paste(text.trimEnd() ); t.send("\r".toByteArray())
+                    t.paste(text.trimEnd(), force = true); t.sendNamed("Enter")
                 } else {
                     val r = if (c.sudo || NativeCore.objIO("cmd.safety", json("text" to text)).optBoolean("sudo")) conn.runPrivileged(text, password, 120.0)
                     else conn.exec(NativeCore.objIO("admin.plainCommand", json("script" to text)).getString("command"), 120.0)

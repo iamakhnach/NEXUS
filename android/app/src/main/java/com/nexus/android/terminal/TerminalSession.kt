@@ -1,6 +1,5 @@
 package com.nexus.android.terminal
 
-import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,6 +7,7 @@ import com.nexus.android.core.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /** Имя сеанса как в настольной версии: у каждой вкладки свой. */
@@ -19,25 +19,44 @@ fun tmuxCommand(name: String): String {
     return "if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s $name; else echo 'tmux не установлен на сервере, открываю обычную оболочку'; exec \"\${SHELL:-/bin/sh}\" -l; fi"
 }
 
+/** Модификатор: выключен, на одно нажатие, закреплён. */
+enum class Modifier3 {
+    Off, Once, Locked;
+    val on get() = this != Off
+    fun next() = when (this) { Off -> Once; Once -> Locked; Locked -> Off }
+    fun used() = if (this == Once) Off else this
+}
+
+/** Что прокручивает палец: по состоянию терминала, всегда локальную историю или программу на сервере. */
+enum class ScrollMode(val title: String) {
+    Auto("⇅авто"), History("⇅ист."), App("⇅прогр.");
+    fun next() = entries[(ordinal + 1) % entries.size]
+}
+
+class PendingPaste(val text: String, val enter: Boolean, val onSent: () -> Unit)
+
 /** Вкладка терминала: оболочка на сервере и состояние ввода. Рисует её TerminalCanvasView. */
 class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean, private var history: String = "", tmuxName: String = "") {
     val tmuxName = if (!tmux) "" else tmuxName.ifEmpty { newTmuxName() }
     var title by mutableStateOf(name)
     var closed by mutableStateOf(false)
     var failure by mutableStateOf<String?>(null)
-    var ctrl by mutableStateOf(false)
-    var alt by mutableStateOf(false)
-    var shift by mutableStateOf(false)
-    /** Закреплённые модификаторы не сбрасываются после нажатия. */
-    var ctrlLock by mutableStateOf(false)
-    var altLock by mutableStateOf(false)
-    var shiftLock by mutableStateOf(false)
+    var ctrl by mutableStateOf(Modifier3.Off)
+    var alt by mutableStateOf(Modifier3.Off)
+    var shift by mutableStateOf(Modifier3.Off)
+    /** Вставка, ожидающая подтверждения пользователя. */
+    var pendingPaste by mutableStateOf<PendingPaste?>(null)
+    /** Открыт редактор ввода (иначе ввод идёт прямо в терминал). */
+    var editorOpen by mutableStateOf(false)
+    val draft = Draft()
 
     @Volatile var shellId = -1
     @Volatile var appCursor = false
     @Volatile var bracketed = false
     @Volatile var mouse = false
-    @Volatile var scrollOffset = 0
+    /** На сколько строк экран отмотан от конца истории. */
+    var scrollOffset by mutableStateOf(0)
+    var scrollMode by mutableStateOf(ScrollMode.Auto)
     @Volatile var cols = 0
     @Volatile var rows = 0
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "nexus-term-write").apply { isDaemon = true } }
@@ -75,16 +94,46 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
 
     fun status(): Status {
         val o = NativeCore.obj("shell.status", json("shell" to shellId))
+        updateSelection(o)
         appCursor = o.optBoolean("appCursor"); bracketed = o.optBoolean("bracketed"); mouse = o.optBoolean("mouse"); scrollOffset = o.optInt("offset")
         return Status(o.optBoolean("closed"), o.optLong("version"), o.optString("title"), o.optInt("bell"), o.str("clipboard"), o.optInt("exit", -1))
     }
 
     fun snapshot(): ByteArray = NativeCore.raw("shell.snapshot", json("shell" to shellId))
     fun imagePixels(key: Long): ByteArray = NativeCore.raw("shell.image", json("shell" to shellId, "key" to key))
-    fun selectedText(c0: Int, r0: Int, c1: Int, r1: Int): String =
-        NativeCore.obj("shell.text", json("shell" to shellId, "c0" to c0, "r0" to r0, "c1" to c1, "r1" to r1)).optString("text")
+    /** Есть ли выделение: по нему показываются кнопки копирования. */
+    var hasSelection by mutableStateOf(false)
+    /** Выделенные участки видимых строк: строка, первый столбец, столбец за последним. */
+    var selectionSpans by mutableStateOf<List<IntArray>>(emptyList())
+    var searchOpen by mutableStateOf(false)
+
+    fun updateSelection(o: JSONObject) {
+        val a = o.optJSONArray("selection")
+        hasSelection = a != null
+        val next = if (a == null) emptyList() else (0 until a.length()).map { i -> a.getJSONArray(i).let { intArrayOf(it.getInt(0), it.getInt(1), it.getInt(2)) } }
+        if (next.size != selectionSpans.size || next.indices.any { !next[it].contentEquals(selectionSpans[it]) }) selectionSpans = next
+    }
+
+    private fun command(method: String, args: JSONObject, done: (JSONObject) -> Unit = {}) {
+        val sid = shellId
+        if (sid >= 0 && !writer.isShutdown) writer.execute { runCatching { done(NativeCore.obj(method, args.put("shell", sid))) } }
+    }
+
+    /** Действия: начать 0, продлить 1, снять 2, всё 3. Режим: символы 0, слово 1, строка 2. */
+    fun select(action: Int, col: Int = 0, row: Int = 0, mode: Int = 0) =
+        command("shell.select", json("action" to action, "col" to col, "row" to row, "mode" to mode))
+
+    fun selectionText(done: (String) -> Unit) = command("shell.selectionText", json()) { done(it.optString("text")) }
+
+    fun find(term: String, forward: Boolean, done: (index: Int, total: Int) -> Unit) =
+        command("shell.find", json("term" to term, "forward" to forward)) { done(it.optInt("index"), it.optInt("total")) }
 
     fun scroll(delta: Int) { if (shellId >= 0) writer.execute { runCatching { scrollOffset = NativeCore.obj("shell.scroll", json("shell" to shellId, "delta" to delta)).optInt("offset") } } }
+
+    fun scrollToBottom() {
+        val sid = shellId
+        if (sid >= 0) writer.execute { runCatching { NativeCore.obj("shell.scroll", json("shell" to sid, "bottom" to true)); scrollOffset = 0 } }
+    }
 
     /** Щелчок или колесо мыши в клетке экрана: действует, только когда программа на сервере включила мышь. */
     fun mouseEvent(action: String, col: Int, row: Int) {
@@ -93,79 +142,66 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         writer.execute { runCatching { NativeCore.obj("shell.mouse", json("shell" to sid, "action" to action, "col" to col, "row" to row)) } }
     }
 
-    fun send(bytes: ByteArray) {
-        if (shellId < 0 || closed || bytes.isEmpty()) return
+    /** Все виды ввода идут по одной очереди: иначе клавиши и текст могут поменяться местами. */
+    private fun input(method: String, args: JSONObject, done: (JSONObject) -> Unit = {}) {
+        if (shellId < 0 || closed) return
         val sid = shellId
         val back = scrollOffset > 0
         writer.execute {
             runCatching {
                 if (back) { NativeCore.obj("shell.scroll", json("shell" to sid, "bottom" to true)); scrollOffset = 0 }
-                NativeCore.obj("shell.write", json("shell" to sid, "data" to Base64.encodeToString(bytes, Base64.NO_WRAP)))
+                done(NativeCore.obj(method, args.put("shell", sid)))
             }
         }
     }
 
-    /** Незакреплённые модификаторы действуют на одно нажатие. */
-    private fun releaseModifiers() {
-        if (!ctrlLock) ctrl = false
-        if (!altLock) alt = false
-        if (!shiftLock) shift = false
+    private fun modifierBits(): Int = (if (shift.on) 1 else 0) or (if (alt.on) 2 else 0) or (if (ctrl.on) 4 else 0)
+
+    /** Однократные модификаторы действуют на одно нажатие, закреплённые остаются. */
+    private fun consumeModifiers(): Int {
+        val bits = modifierBits()
+        shift = shift.used(); alt = alt.used(); ctrl = ctrl.used()
+        return bits
     }
 
-    /** Текст с клавиатуры. `hwCtrl` и `hwAlt` — удерживаемые клавиши физической клавиатуры. */
-    fun sendText(text: String, hwCtrl: Boolean = false, hwAlt: Boolean = false) {
-        var out = text.toByteArray(Charsets.UTF_8)
-        if ((ctrl || hwCtrl) && text.length == 1) {
-            val c = text[0]
-            val code = when (c) { in 'a'..'z' -> c - 'a' + 1; in 'A'..'Z' -> c - 'A' + 1; '[' -> 27; '\\' -> 28; ']' -> 29; ' ', '@' -> 0; '^' -> 30; '_', '/' -> 31; else -> -1 }
-            if (code >= 0) out = byteArrayOf(code.toByte())
+    /** Текст с клавиатуры. Один символ при нажатых модификаторах — это сочетание клавиш. */
+    fun sendText(text: String, extra: Int = 0) {
+        if (text.isEmpty()) return
+        if (text.codePointCount(0, text.length) == 1) {
+            var bits = consumeModifiers() or extra
+            var char = text
+            if (bits and 1 != 0) { char = text.uppercase(); if (bits == 1) bits = 0 }
+            if (bits != 0) { input("shell.key", json("name" to char, "mods" to bits)); return }
+            input("shell.input", json("text" to char))
+        } else input("shell.input", json("text" to text))
+    }
+
+    fun sendKey(key: Key, extra: Int = 0) = sendNamed(key.w3c, extra or if (key == Key.ShiftTab) 1 else 0)
+
+    /** Клавиша по имени W3C: `ArrowUp`, `F5`, `Enter`… */
+    fun sendNamed(name: String, extra: Int = 0) {
+        input("shell.key", json("name" to name, "mods" to (consumeModifiers() or extra)))
+    }
+
+    /**
+     * Вставка, при `enter` — с нажатием Enter после неё. Опасная вставка (несколько строк без bracketed paste)
+     * не уходит без подтверждения.
+     */
+    fun paste(text: String, force: Boolean = false, enter: Boolean = false, onSent: () -> Unit = {}) {
+        if (text.isEmpty()) return
+        input("shell.paste", json("text" to text, "force" to force)) {
+            if (!it.optBoolean("sent", true)) pendingPaste = PendingPaste(text, enter, onSent)
+            else {
+                if (enter) NativeCore.obj("shell.key", json("shell" to shellId, "name" to "Enter", "mods" to 0))
+                onSent()
+            }
         }
-        if (alt || hwAlt) out = byteArrayOf(0x1b) + out
-        releaseModifiers()
-        send(out)
     }
 
-    /** Ctrl+C, Ctrl+D и подобные одним касанием, независимо от залипших модификаторов. */
-    fun sendControl(letter: Char) = send(byteArrayOf((letter.lowercaseChar() - 'a' + 1).toByte()))
-
-    /** Специальные клавиши с модификаторами по правилам xterm: CSI 1;m X и CSI n;m ~. */
-    fun sendKey(key: Key, hwShift: Boolean = false, hwCtrl: Boolean = false, hwAlt: Boolean = false) {
-        val sh = shift || hwShift
-        val al = alt || hwAlt
-        val mod = 1 + (if (sh) 1 else 0) + (if (al) 2 else 0) + (if (ctrl || hwCtrl) 4 else 0)
-        fun letter(c: Char, ss3: Boolean) = if (mod > 1) "\u001b[1;$mod$c" else if (ss3) "\u001bO$c" else "\u001b[$c"
-        fun tilde(n: Int) = if (mod > 1) "\u001b[$n;$mod~" else "\u001b[$n~"
-        // У этих клавиш нет своей формы с модификаторами: Alt передаётся префиксом ESC.
-        fun plain(x: String) = if (al) "\u001b$x" else x
-        val s = when (key) {
-            Key.Esc -> plain("\u001b")
-            Key.Tab -> plain(if (sh) "\u001b[Z" else "\t")
-            Key.ShiftTab -> plain("\u001b[Z")
-            Key.Enter -> plain("\r")
-            Key.Backspace -> plain(if (ctrl || hwCtrl) "\u0008" else "\u007f")
-            Key.Up -> letter('A', appCursor); Key.Down -> letter('B', appCursor)
-            Key.Right -> letter('C', appCursor); Key.Left -> letter('D', appCursor)
-            Key.Home -> letter('H', appCursor); Key.End -> letter('F', appCursor)
-            Key.PgUp -> tilde(5); Key.PgDn -> tilde(6); Key.Del -> tilde(3); Key.Ins -> tilde(2)
-            Key.F1 -> letter('P', true); Key.F2 -> letter('Q', true); Key.F3 -> letter('R', true); Key.F4 -> letter('S', true)
-            Key.F5 -> tilde(15); Key.F6 -> tilde(17); Key.F7 -> tilde(18); Key.F8 -> tilde(19)
-            Key.F9 -> tilde(20); Key.F10 -> tilde(21); Key.F11 -> tilde(23); Key.F12 -> tilde(24)
-        }
-        releaseModifiers()
-        send(s.toByteArray())
-    }
-
-    /** Переводы строк приводятся к одному виду, управляющие символы удаляются: иначе вставка могла бы
-     *  сама закрыть режим вставки (ESC[201~) и выполнить команды. */
-    private fun cleanPaste(text: String) = text.replace("\r\n", "\n").replace('\r', '\n')
-        .filter { it == '\n' || it == '\t' || !it.isISOControl() }
-
-    /** Нужно ли подтверждение: без режима вставки каждый перевод строки выполняет команду. */
-    fun pasteRunsCommands(text: String) = !bracketed && cleanPaste(text).contains('\n')
-
-    fun paste(text: String) {
-        val t = cleanPaste(text).replace('\n', '\r')
-        send(if (bracketed) "\u001b[200~$t\u001b[201~".toByteArray() else t.toByteArray())
+    /** Черновик очищается только после того, как текст действительно ушёл. */
+    fun sendDraft(enter: Boolean) {
+        val text = draft.value.text
+        paste(text, enter = enter) { android.os.Handler(android.os.Looper.getMainLooper()).post { if (draft.value.text == text) draft.clear() } }
     }
 
     fun close() {
@@ -175,5 +211,9 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         writer.shutdown()
     }
 
-    enum class Key { Esc, Tab, ShiftTab, Enter, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Del, Ins, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12 }
+    enum class Key(val w3c: String) {
+        Esc("Escape"), Tab("Tab"), ShiftTab("Tab"), Enter("Enter"), Backspace("Backspace"),
+        Up("ArrowUp"), Down("ArrowDown"), Left("ArrowLeft"), Right("ArrowRight"), Home("Home"), End("End"),
+        PgUp("PageUp"), PgDn("PageDown"), Del("Delete"), Ins("Insert"),
+    }
 }

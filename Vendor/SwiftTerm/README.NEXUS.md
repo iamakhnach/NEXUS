@@ -12,5 +12,7 @@ Android: `Sources/SwiftTerm/Portable/TerminalViewportScroll.swift` добавл�
 
 - `Portable/TerminalPortableZlib.swift` и ветка в `KittyGraphics.decompressZlib`: без Compression и LZ77 (Android) сжатые изображения Kitty распаковывает приложение.
 
+- `Portable/TerminalTextSearch.swift`: добавлен. Открывает `SearchService` хостам без Apple-представления (поиск по истории на Android).
+
 `LocalProcessTerminalView.clipboardCopy` объявлен `open`: NEXUS показывает сообщение о записи в буфер.
 При обновлении SwiftTerm это нужно сохранить.
