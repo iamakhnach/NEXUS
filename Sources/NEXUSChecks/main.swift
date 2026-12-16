@@ -14,6 +14,7 @@ if CommandLine.arguments.dropFirst() == ["--terminal-graphics"] {
 }
 
 await runUnitChecks()
+await runUpdateChecks()
 await runSSHUnitChecks()
 await runMonitoringChecks()
 await runDashboardChecks()

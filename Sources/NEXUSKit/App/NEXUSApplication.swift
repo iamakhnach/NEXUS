@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Нужно при запуске из `swift run`, где нет .app-обёртки.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        Task { @MainActor in await UpdateStore.shared.checkOnLaunch() }
     }
 }
 
