@@ -1,6 +1,8 @@
 package com.nexus.android
 
+import android.Manifest
 import android.app.KeyguardManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -20,6 +22,7 @@ import com.nexus.android.ui.*
 
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private var asking = false
     private val credential = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         asking = false
@@ -49,6 +52,11 @@ class MainActivity : ComponentActivity() {
                     Root(model)
                     LaunchedEffect(model.settings.lock) {
                         if (model.settings.lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    // Без разрешения соединение в фоне работает, но уведомления о нём не видно.
+                    val connected = model.conn is ConnState.Connected
+                    LaunchedEffect(connected) {
+                        if (connected && Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                     if (model.locked) LockScreen(::unlock)
                 }

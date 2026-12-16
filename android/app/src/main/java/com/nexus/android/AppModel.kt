@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexus.android.core.*
@@ -122,8 +123,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         saver.execute { old.forEach { it.close() } }
     }
 
+    /** Сервис работает ровно пока есть соединение. */
+    private fun syncService(state: ConnState) {
+        val server = openServer
+        if (state is ConnState.Connected && server != null) SessionService.start(ctx, server.name.ifEmpty { server.host })
+        else SessionService.stop(ctx)
+    }
+
     fun onForeground() {
         visible = true
+        if (conn is ConnState.Connected) syncService(conn)
         // Короткий уход (выбор файла, ответ на звонок) повторного входа не требует.
         if (settings.lock && hiddenAt > 0 && SystemClock.elapsedRealtime() - hiddenAt > 30_000) locked = true
         if (lost) retry()
@@ -213,6 +222,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             if (coreReady) servers.firstOrNull { it.id == session.lastServer }?.let(::open)
         }
         connectivity?.registerDefaultNetworkCallback(networkWatch)
+        SessionService.disconnect = { close() }
+        viewModelScope.launch { snapshotFlow { conn }.collect { syncService(it) } }
         // Приложение могут выгрузить без предупреждения: история сохраняется и по ходу работы.
         viewModelScope.launch { while (true) { delay(20_000); saveSession() } }
     }
@@ -318,7 +329,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             "key" -> {
-                privateKey = secrets.get(Secrets.privateKey(server.id)) ?: throw CoreException("auth.missing", "Ключ не импортирован: откройте профиль и выберите файл закрытого ключа")
+                privateKey = secrets.get(Secrets.privateKey(server.id)) ?: throw CoreException("auth.missing",
+                    if (secrets.has(Secrets.privateKey(server.id))) "Сохранённый ключ не расшифровывается на этом устройстве: импортируйте его заново"
+                    else "Ключ не импортирован: откройте профиль и выберите файл закрытого ключа")
                 passphrase = secrets.get(Secrets.passphrase(server.id))
             }
             else -> throw CoreException("unsupported", "Вход через ssh-agent на Android недоступен. Выберите ключ или пароль")
@@ -390,6 +403,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        SessionService.disconnect = null
+        SessionService.stop(ctx)
         runCatching { connectivity?.unregisterNetworkCallback(networkWatch) }
         disconnect()
     }
