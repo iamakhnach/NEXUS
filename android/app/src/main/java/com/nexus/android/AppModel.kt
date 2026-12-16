@@ -84,7 +84,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (tabsFor === c) return
         tabsFor = c
         val (saved, current) = session.load(c.serverId)
-        saved.forEach { terminals.add(com.nexus.android.terminal.TerminalSession(c, it.name, it.tmux, it.history)) }
+        saved.forEach { terminals.add(com.nexus.android.terminal.TerminalSession(c, it.name, it.tmux, it.history, it.tmuxName)) }
         if (terminals.none { it.conn === c }) terminals.add(com.nexus.android.terminal.TerminalSession(c, "Терминал", false))
         currentTab = current.coerceIn(0, terminals.lastIndex)
     }
@@ -93,7 +93,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val c = tabsFor ?: return
         val list = terminals.filter { it.conn === c }
         val current = currentTab
-        saver.execute { runCatching { session.save(c.serverId, list.map { SessionStore.Tab(it.name, it.tmux, it.historyText()) }, current) } }
+        saver.execute { runCatching { session.save(c.serverId, list.map { SessionStore.Tab(it.name, it.tmux, it.historyText(), it.tmuxName) }, current) } }
     }
 
     /** Сохраняет вкладки и освобождает их оболочки: следующее соединение восстановит вкладки из файла. */

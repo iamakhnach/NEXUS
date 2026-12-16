@@ -10,10 +10,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
-const val TMUX_COMMAND = "if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s nexus; else echo 'tmux не установлен на сервере, открываю обычную оболочку'; exec \"\${SHELL:-/bin/sh}\" -l; fi"
+/** Имя сеанса как в настольной версии: у каждой вкладки свой. */
+fun newTmuxName() = "nexus-" + java.util.UUID.randomUUID().toString().take(8)
+
+/** Присоединиться к сеансу вкладки или создать его. Имя проверяется: оно попадает в команду оболочки. */
+fun tmuxCommand(name: String): String {
+    require(name.matches(Regex("[A-Za-z0-9-]+")))
+    return "if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s $name; else echo 'tmux не установлен на сервере, открываю обычную оболочку'; exec \"\${SHELL:-/bin/sh}\" -l; fi"
+}
 
 /** Вкладка терминала: оболочка на сервере и состояние ввода. Рисует её TerminalCanvasView. */
-class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean, private var history: String = "") {
+class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean, private var history: String = "", tmuxName: String = "") {
+    val tmuxName = if (!tmux) "" else tmuxName.ifEmpty { newTmuxName() }
     var title by mutableStateOf(name)
     var closed by mutableStateOf(false)
     var failure by mutableStateOf<String?>(null)
@@ -35,7 +43,7 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         if (shellId >= 0) return@withContext
         try {
             val a = json("id" to conn.id, "cols" to cols, "rows" to rows, "cellW" to cw, "cellH" to ch)
-            if (tmux) a.put("command", TMUX_COMMAND)
+            if (tmux) a.put("command", tmuxCommand(this@TerminalSession.tmuxName))
             if (!tmux && history.isNotEmpty()) a.put("history", history)
             shellId = NativeCore.obj("shell.open", a).getInt("shell")
             this@TerminalSession.cols = cols; this@TerminalSession.rows = rows
