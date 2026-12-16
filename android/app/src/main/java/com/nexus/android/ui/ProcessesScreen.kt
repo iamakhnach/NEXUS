@@ -53,7 +53,7 @@ private fun ProcessesScreen(conn: Connection) {
     var selected by remember { mutableStateOf<Proc?>(null) }
     var tick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(conn, auto, tick) {
+    WhileVisible(conn, auto, tick) {
         while (true) {
             try {
                 val r = conn.script("proc.script")

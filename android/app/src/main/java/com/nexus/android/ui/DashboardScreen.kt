@@ -40,7 +40,7 @@ fun DashboardScreen(m: AppModel, conn: Connection) {
     val rxHist = remember(conn) { mutableStateListOf<Float>() }
     val txHist = remember(conn) { mutableStateListOf<Float>() }
 
-    LaunchedEffect(conn) {
+    WhileVisible(conn) {
         try {
             val r = conn.script("metrics.staticScript")
             info = NativeCore.objIO("metrics.parseStatic", json("output" to r.stdout))

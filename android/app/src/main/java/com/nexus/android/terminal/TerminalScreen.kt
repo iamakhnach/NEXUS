@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.nexus.android.ui.WhileVisible
 import com.nexus.android.core.NativeCore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -43,8 +44,8 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
     val clipboard = remember { ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
 
     // Опрос ядра: обновляем экран только когда изменилась версия.
-    LaunchedEffect(session, view) {
-        val v = view ?: return@LaunchedEffect
+    WhileVisible(session, view) {
+        val v = view ?: return@WhileVisible
         var lastVersion = -1L
         var lastBell = 0
         while (true) {
