@@ -24,10 +24,23 @@ func runPerformanceChecks() async {
     }
 
     await test("Сеть: разбор 30000 соединений и 5000 сокетов процессов") {
-        let tcp = "  sl  local_address rem_address   st\n" + (1...30000).map { i in
-            String(format: "%4d: 0100007F:%04X 0A00A8C0:%04X 01 00000000:00000000 00:00000000 00000000  1000 0 %d 1 0", i, 1024 + i % 60000, 80 + i % 1000, 1000 + i)
-        }.joined(separator: "\n")
-        let sockets = (1...500).map { p in "/proc/\(p)/fd:\n" + (1...10).map { "lrwx------ 1 u g 64 Nov 13 10:00 \($0) -> socket:[\(1000 + p * 10 + $0)]" }.joined(separator: "\n") }.joined(separator: "\n")
+        let tcpLines: [String] = (1...30000).map { (i: Int) -> String in
+            let localPort: Int = 1024 + i % 60000
+            let remotePort: Int = 80 + i % 1000
+            let inode: Int = 1000 + i
+            return String(format: "%4d: 0100007F:%04X 0A00A8C0:%04X 01 00000000:00000000 00:00000000 00000000  1000 0 %d 1 0",
+                          i, localPort, remotePort, inode)
+        }
+        let tcp: String = "  sl  local_address rem_address   st\n" + tcpLines.joined(separator: "\n")
+        // Выражение разбито на части: одним куском компилятор на GitHub не успевает вывести типы.
+        func socketList(_ p: Int) -> String {
+            let lines: [String] = (1...10).map { (fd: Int) -> String in
+                let inode: Int = 1000 + p * 10 + fd
+                return "lrwx------ 1 u g 64 Nov 13 10:00 \(fd) -> socket:[\(inode)]"
+            }
+            return "/proc/\(p)/fd:\n" + lines.joined(separator: "\n")
+        }
+        let sockets = (1...500).map(socketList).joined(separator: "\n")
         let out = "@@begin\n@@tcp\n\(tcp)\n@@sockets\n\(sockets)\n@@end"
         var n = 0
         let t = measure { n = NetworkParser.parse(out)?.connections.count ?? 0 }
