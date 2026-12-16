@@ -21,4 +21,11 @@ class Settings(ctx: Context) {
     var lock: Boolean
         get() = lockState
         set(v) { lockState = v; prefs.edit().putBoolean("lock", v).apply() }
+
+    private var clipboardState by mutableStateOf(prefs.getBoolean("clipboardWrite", true))
+
+    /** Разрешить программам на сервере писать в буфер обмена (OSC 52). */
+    var clipboardWrite: Boolean
+        get() = clipboardState
+        set(v) { clipboardState = v; prefs.edit().putBoolean("clipboardWrite", v).apply() }
 }

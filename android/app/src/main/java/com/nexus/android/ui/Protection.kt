@@ -21,6 +21,8 @@ fun ProtectionDialog(m: AppModel, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Toggle("Блокировка приложения", if (secure) "Отпечаток, лицо или PIN устройства при входе и после 30 секунд в фоне. Снимки экрана запрещаются." else "Сначала включите блокировку экрана в настройках устройства.",
                     m.settings.lock) { if (secure || !it) m.settings.lock = it }
+                Toggle("Буфер обмена с сервера", "Программы на сервере (tmux, vim) могут копировать текст на устройство. Читать буфер они не могут.",
+                    m.settings.clipboardWrite) { m.settings.clipboardWrite = it }
                 Toggle("Сохранять историю терминалов", "Хранится на устройстве в зашифрованном виде. При выключении стирается.", m.settings.history, m::setHistory)
                 TextButton(onClick = { m.eraseHistory(); erased = true }) { Text(if (erased) "История стёрта" else "Стереть историю") }
             }
