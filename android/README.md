@@ -15,8 +15,18 @@ source /Users/ivanmakhnach/Projects/_Shared/Scripts/android-env.sh
 cd android && gradle :app:assembleRelease
 ```
 
-APK: `android/app/build/outputs/apk/release/app-release.apk`, только arm64-v8a, Android 7.0 и новее.
-Подписан отладочным ключом: годится для проверки, не для публикации.
+APK: `android/app/build/outputs/apk/release/`, Android 7.0 и новее. На каждую архитектуру свой файл
+(`app-arm64-v8a-release.apk` и т. д.), при нескольких архитектурах добавляется общий `app-universal-release.apk`.
+Без переменных `NEXUS_KEYSTORE` и `NEXUS_KEYSTORE_PASSWORD` APK подписан отладочным ключом: годится для проверки,
+но не ставится поверх релизной версии.
+
+Все три архитектуры (64- и 32-битный ARM, x86_64):
+
+```bash
+scripts/android/build-core.sh arm64-v8a armeabi-v7a x86_64
+```
+
+32-битный x86 не поддерживается: для него нет Swift SDK for Android.
 
 Проверки логики ядра на Mac: `cd android/core && swift run LogicChecks`.
 

@@ -1,19 +1,22 @@
 #!/bin/bash
 # Собирает статические OpenSSL и libssh2 для Android (NDK из _Shared).
-#   scripts/android/build-native.sh [arm64-v8a] [x86_64]
+#   scripts/android/build-native.sh [arm64-v8a] [armeabi-v7a] [x86_64]
 set -euo pipefail
-source /Users/ivanmakhnach/Projects/_Shared/Scripts/android-env.sh
-S=/Users/ivanmakhnach/Projects/_Shared
+# Локально инструменты берутся из _Shared, на GitHub Actions переменные задаёт сам сборочный сценарий.
+S="${NEXUS_SHARED:-/Users/ivanmakhnach/Projects/_Shared}"
+[ -f "$S/Scripts/android-env.sh" ] && source "$S/Scripts/android-env.sh"
+HOST_TAG="$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64"
 SRC=$S/Dependencies/Sources
 OUT=$S/BuildCache/android-native
 API=24
-TC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64
+TC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG
 export PATH=$TC/bin:$PATH
 ABIS=("$@"); [ ${#ABIS[@]} -eq 0 ] && ABIS=(arm64-v8a)
 
 for abi in "${ABIS[@]}"; do
   case $abi in
     arm64-v8a) ossl=android-arm64; triple=aarch64-linux-android;;
+    armeabi-v7a) ossl=android-arm; triple=armv7a-linux-androideabi;;
     x86_64)    ossl=android-x86_64; triple=x86_64-linux-android;;
     *) echo "ABI?"; exit 1;;
   esac
