@@ -445,11 +445,10 @@ open class LocalProcessTerminalView: TerminalView, TerminalViewDelegate {
         }
     }
     
+    /// NEXUS: программа в терминале (в том числе на сервере по SSH) не получает буфер обмена Mac
+    /// по запросу `OSC 52;…;?`. Вставка пользователем (⌘V) и запись в буфер по OSC 52 не затронуты.
     public func clipboardRead(source: TerminalView) -> Data? {
-        guard let str = NSPasteboard.general.string(forType: .string) else {
-            return nil
-        }
-        return str.data(using: .utf8)
+        nil
     }
     
     /**

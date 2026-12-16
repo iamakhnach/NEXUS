@@ -226,6 +226,59 @@ func checkTerminalGraphics(_ pane: TerminalPane, label: String, outputDirectory:
     }
 }
 
+/// Пока выполняется `body`, чтение текста из буфера обмена в этом процессе возвращает тестовую строку.
+/// Настоящий буфер пользователя не читается и не меняется.
+@MainActor
+private func withFakeClipboardText(_ text: String, _ body: @MainActor () async throws -> Void) async throws {
+    let selector = NSSelectorFromString("stringForType:")
+    guard let method = class_getInstanceMethod(object_getClass(NSPasteboard.general), selector) else {
+        check(false, "не удалось подменить чтение буфера обмена")
+        return
+    }
+    let block: @convention(block) (AnyObject, NSString) -> NSString? = { _, _ in text as NSString }
+    let original = method_setImplementation(method, imp_implementationWithBlock(block))
+    defer { method_setImplementation(method, original) }
+    check(NSPasteboard.general.string(forType: .string) == text, "подмена буфера обмена не сработала")
+    try await body()
+}
+
+/// Программа на сервере не должна получить буфер обмена Mac: ни через OSC 52, ни через Kitty OSC 5522.
+/// Скрипт проверки печатает только итог (LEAK или NONE), само содержимое буфера никуда не выводится.
+@MainActor
+func checkTerminalClipboardPrivacy(_ pane: TerminalPane) async {
+    await test("Буфер обмена Mac не читается программой из терминала (OSC 52, OSC 5522)") {
+        defer { pane.close() }
+        try await withFakeClipboardText("NEXUS-FAKE-CLIPBOARD") {
+            pane.start()
+            await checkA(await waitUntil(12) { pane.state == .running && !pane.allText().isEmpty })
+            try await Task.sleep(nanoseconds: 300_000_000)
+            // DA в конце — контроль, что ответы терминала вообще доходят; после него ждём секунду тишины.
+            let script = #"""
+            /usr/bin/perl -e '
+              system("stty", "raw", "-echo");
+              $|=1;
+              print "\e]52;c;?\a\e]52;p;?\a\e]52;;?\e\\\e]5522;type=read;dGV4dC9wbGFpbg==\e\\\e[c";
+              my $reply="";
+              my $fd="";
+              vec($fd,fileno(STDIN),1)=1;
+              while (select(my $readable=$fd,undef,undef,1)>0) {
+                last unless sysread(STDIN,my $part,65536);
+                $reply.=$part;
+              }
+              system("stty","sane");
+              print "\r\nNEXUS-CLIPBOARD:", ($reply !~ /\e\[\?[0-9;]*c/ ? "NOREPLY" : $reply =~ /\e\]52;|status=DATA/ ? "LEAK" : "NONE"), "\r\n";'
+            """# + "\n"
+            pane.send(text: script.replacingOccurrences(of: "\n  ", with: " "))
+            await checkA(await waitUntil(10) {
+                let text = pane.allText()
+                return text.contains("NEXUS-CLIPBOARD:NONE") || text.contains("NEXUS-CLIPBOARD:LEAK")
+                    || text.contains("NEXUS-CLIPBOARD:NOREPLY")
+            })
+            check(pane.allText().contains("NEXUS-CLIPBOARD:NONE"), "терминал ответил на запрос чтения буфера обмена")
+        }
+    }
+}
+
 @MainActor
 func runLocalTerminalGraphicsChecks() async {
     _ = NSApplication.shared
@@ -237,5 +290,11 @@ func runLocalTerminalGraphicsChecks() async {
         return
     }
     await checkTerminalGraphics(pane, label: "local", outputDirectory: ProcessInfo.processInfo.environment["NEXUS_TEST_GRAPHICS_DIR"])
+    let clipboardTab = workspace.openLocalTab()
+    if let id = workspace.tab(clipboardTab)?.focusedPane, let pane = workspace.pane(id, tab: clipboardTab) {
+        await checkTerminalClipboardPrivacy(pane)
+    } else {
+        check(false, "не создана панель для проверки буфера обмена")
+    }
     workspace.shutdown()
 }
