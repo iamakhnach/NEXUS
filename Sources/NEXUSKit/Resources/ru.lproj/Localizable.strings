@@ -2873,6 +2873,7 @@
 "copy.chatTitle" = "Копировать название";
 
 "terminal.local" = "Локальный терминал";
+"terminal.clipboard.written" = "Программа в терминале записала в буфер обмена, символов: %d";
 
 "config.vscode.open" = "Открыть копию в VS Code";
 "config.vscode.copyHint" = "Изменения в этой локальной копии не записываются на сервер.";

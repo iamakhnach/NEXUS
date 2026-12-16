@@ -14,6 +14,30 @@ final class NexusTerminalView: LocalProcessTerminalView {
         return options
     }
 
+    private var clipboardNotice: NSTextField?
+
+    /// Программа (часто на сервере) меняет буфер обмена Mac без участия пользователя: об этом видно на экране.
+    override func clipboardCopy(source: TerminalView, content: Data) {
+        super.clipboardCopy(source: source, content: content)
+        guard let text = String(data: content, encoding: .utf8) else { return }
+        showNotice(String(format: L10n.t("terminal.clipboard.written"), text.count))
+    }
+
+    private func showNotice(_ message: String) {
+        clipboardNotice?.removeFromSuperview()
+        let label = NSTextField(labelWithString: " \(message) ")
+        label.wantsLayer = true
+        label.drawsBackground = true
+        label.backgroundColor = .controlBackgroundColor
+        label.layer?.cornerRadius = 6
+        label.sizeToFit()
+        label.frame.origin = NSPoint(x: max(0, bounds.maxX - label.frame.width - 24), y: isFlipped ? 8 : bounds.maxY - label.frame.height - 8)
+        label.autoresizingMask = [.minXMargin, isFlipped ? .maxYMargin : .minYMargin]
+        addSubview(label)
+        clipboardNotice = label
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak label] in label?.removeFromSuperview() }
+    }
+
     private var prefersMetal = false
     private var triedMetal = false
 

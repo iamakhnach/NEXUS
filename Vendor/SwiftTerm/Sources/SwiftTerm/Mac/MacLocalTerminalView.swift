@@ -437,7 +437,8 @@ open class LocalProcessTerminalView: TerminalView, TerminalViewDelegate {
         processDelegate?.sizeChanged (source: self, newCols: newCols, newRows: newRows)
     }
     
-    public func clipboardCopy(source: TerminalView, content: Data) {
+    /// NEXUS: `open`, чтобы приложение могло сообщить пользователю о записи.
+    open func clipboardCopy(source: TerminalView, content: Data) {
         if let str = String (bytes: content, encoding: .utf8) {
             let pasteBoard = NSPasteboard.general
             pasteBoard.clearContents()

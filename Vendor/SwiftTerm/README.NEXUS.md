@@ -11,3 +11,6 @@
 Android: `Sources/SwiftTerm/Portable/TerminalViewportScroll.swift` добавляет публичные `scrollViewport(by:)`, `viewportOffsetFromBottom` и `scrollViewportToBottom()` для прокрутки истории без Apple-вида. Файл только добавляет API.
 
 - `Portable/TerminalPortableZlib.swift` и ветка в `KittyGraphics.decompressZlib`: без Compression и LZ77 (Android) сжатые изображения Kitty распаковывает приложение.
+
+`LocalProcessTerminalView.clipboardCopy` объявлен `open`: NEXUS показывает сообщение о записи в буфер.
+При обновлении SwiftTerm это нужно сохранить.
