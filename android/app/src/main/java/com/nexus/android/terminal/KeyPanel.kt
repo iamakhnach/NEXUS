@@ -97,12 +97,12 @@ fun KeyPanel(s: TerminalSession, onKeyboard: () -> Unit, onPaste: () -> Unit) {
         0 -> listOf(
             listOf(key("Esc", TerminalSession.Key.Esc), key("Tab", TerminalSession.Key.Tab, true), mod("Ctrl", s.ctrl) { s.ctrl = it },
                 mod("Alt", s.alt) { s.alt = it }, key("Home", TerminalSession.Key.Home), key("↑", TerminalSession.Key.Up, true),
-                key("End", TerminalSession.Key.End), key("PgUp", TerminalSession.Key.PgUp, true), key("Del", TerminalSession.Key.Del, true)),
+                key("End", TerminalSession.Key.End), key("PgUp", TerminalSession.Key.PgUp, true), key("Del", TerminalSession.Key.Del, true), ctrl("c")),
             listOf(PanelKey("⌨") { s.editorOpen = false; onKeyboard() },
                 PanelKey("✎", on = s.editorOpen) { s.editorOpen = !s.editorOpen; if (!s.editorOpen) onKeyboard() },
                 mod("Shift", s.shift) { s.shift = it }, key("←", TerminalSession.Key.Left, true), key("↓", TerminalSession.Key.Down, true),
                 key("→", TerminalSession.Key.Right, true), key("Ins", TerminalSession.Key.Ins), key("PgDn", TerminalSession.Key.PgDn, true),
-                PanelKey("⌄") { prefs.toggleHidden() }),
+                PanelKey("⌄") { prefs.toggleHidden() }, ctrl("d")),
         )
         1 -> listOf(listOf("-", "/", "|", "~", "\\", "_", "$", "&").map(::char), listOf("*", ":", ";", "\"", "'", "`", "#", "!").map(::char))
         2 -> listOf(listOf("{", "}", "[", "]", "(", ")", "<", ">").map(::char), listOf("=", "+", "%", "^", "?", "@", ",", ".").map(::char))

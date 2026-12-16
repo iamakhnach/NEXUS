@@ -212,7 +212,9 @@ extension SSHConn {
     /// Данные пишутся во временный файл рядом с целью и подменяют её только после полной передачи,
     /// поэтому отмена, обрыв или ошибка оставляют прежний файл нетронутым.
     func sftpUpload(fd: Int32, size: Int64, remote: String, overwrite: Bool, transfer: Transfer) {
-        defer { _ = nx_close_fd(fd) }
+        // Итог объявляется после уборки: временный файл к этому моменту уже удалён.
+        var error: String?
+        defer { _ = nx_close_fd(fd); transfer.finish(error) }
         do {
             transfer.setTotal(size)
             var target = remote
@@ -247,7 +249,7 @@ extension SSHConn {
                 }
                 transfer.add(n)
             }
-            if transfer.cancelled { transfer.finish("cancelled"); return }
+            if transfer.cancelled { error = "cancelled"; return }
             if size > 0 && transfer.done != size { throw SSHFail(code: "local", message: "Локальный файл прочитан не полностью") }
             let closed = try sftpCall(timeout: 30) { _ in Int(nx_sftp_close(h)) }
             open = false
@@ -255,8 +257,7 @@ extension SSHConn {
             if let mode { try sftpChmod(temp, mode) }
             try replace(temp, target, exists: mode != nil)
             renamed = true
-            transfer.finish(nil)
-        } catch let e as SSHFail { transfer.finish(e.message) } catch { transfer.finish("\(error)") }
+        } catch let e as SSHFail { error = e.message } catch let other { error = "\(other)" }
     }
 
     private func replace(_ temp: String, _ target: String, exists: Bool) throws {

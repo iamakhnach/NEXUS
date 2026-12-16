@@ -49,6 +49,17 @@ func runChannelChecks() async {
     check("закрытие во время выполнения команд", true)
     _ = call("ssh.close", ["id": id])
 
+    // Сервер пропал: соединение должно быть признано потерянным без действий приложения.
+    let dropped = session()
+    _ = exec(dropped, "kill $PPID", timeout: 5)
+    var alive = true
+    for _ in 0..<100 where alive {
+        alive = call("ssh.state", ["id": dropped])["alive"] as? Bool ?? false
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    check("обрыв со стороны сервера замечен", !alive)
+    _ = call("ssh.close", ["id": dropped])
+
     // Соединение без открытых каналов не должно крутить процессор.
     let idle = session()
     _ = exec(idle, "true")

@@ -67,8 +67,8 @@ class ServerStore(ctx: Context) {
 }
 
 /** Вкладки терминала и их история для каждого сервера. Лежит в закрытом каталоге приложения, в резервные копии не попадает. */
-class SessionStore(private val ctx: Context) {
-    class Tab(val name: String, val tmux: Boolean, val history: String)
+class SessionStore(private val ctx: Context, private val secrets: Secrets) {
+    class Tab(val name: String, val tmux: Boolean, val history: String, val tmuxName: String = "")
     private val prefs = ctx.getSharedPreferences("session", Context.MODE_PRIVATE)
     private fun file(id: String) = File(DataDir.root(ctx), "session-$id.json")
 
@@ -81,19 +81,38 @@ class SessionStore(private val ctx: Context) {
         set(v) = prefs.edit().putString("section", v).apply()
 
     fun load(id: String): Pair<List<Tab>, Int> = runCatching {
-        val o = JSONObject(file(id).readText())
+        val bytes = file(id).readBytes()
+        // Файлы прежних версий лежали открытым текстом; при следующей записи они зашифруются.
+        val o = JSONObject(if (bytes.firstOrNull() == '{'.code.toByte() && runCatching { JSONObject(String(bytes)) }.isSuccess) String(bytes) else secrets.open(bytes))
         val a = o.getJSONArray("tabs")
-        (0 until a.length()).map { val t = a.getJSONObject(it); Tab(t.getString("name"), t.optBoolean("tmux"), t.optString("history")) } to o.optInt("current")
+        // Раньше все tmux-вкладки жили в одном сеансе «nexus»: первая из сохранённых остаётся в нём.
+        var shared = "nexus"
+        (0 until a.length()).map {
+            val t = a.getJSONObject(it)
+            var tmuxName = t.optString("tmuxName")
+            if (t.optBoolean("tmux") && tmuxName.isEmpty()) { tmuxName = shared; shared = "" }
+            Tab(t.getString("name"), t.optBoolean("tmux"), t.optString("history"), tmuxName)
+        } to o.optInt("current")
     }.getOrDefault(emptyList<Tab>() to 0)
 
     fun save(id: String, tabs: List<Tab>, current: Int) {
         val a = JSONArray()
-        tabs.forEach { a.put(JSONObject().put("name", it.name).put("tmux", it.tmux).put("history", it.history)) }
+        tabs.forEach { a.put(JSONObject().put("name", it.name).put("tmux", it.tmux).put("history", it.history).put("tmuxName", it.tmuxName)) }
         val f = file(id); val tmp = File(f.path + ".tmp")
-        tmp.writeText(JSONObject().put("tabs", a).put("current", current).toString()); tmp.renameTo(f)
+        tmp.writeBytes(secrets.seal(JSONObject().put("tabs", a).put("current", current).toString())); tmp.renameTo(f)
     }
 
     fun delete(id: String) { file(id).delete(); if (lastServer == id) lastServer = null }
+
+    /** Стирает сохранённый текст всех терминалов; вкладки остаются. */
+    fun eraseHistory() {
+        for (f in DataDir.root(ctx).listFiles().orEmpty()) {
+            if (!f.name.startsWith("session-") || !f.name.endsWith(".json")) continue
+            val id = f.name.removePrefix("session-").removeSuffix(".json")
+            val (tabs, current) = load(id)
+            if (tabs.isEmpty()) f.delete() else save(id, tabs.map { Tab(it.name, it.tmux, "", it.tmuxName) }, current)
+        }
+    }
 }
 
 object DataDir {

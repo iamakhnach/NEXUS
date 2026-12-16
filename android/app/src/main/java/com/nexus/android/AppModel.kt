@@ -1,7 +1,11 @@
 package com.nexus.android
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import com.nexus.android.core.*
 import com.nexus.android.data.*
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -21,9 +26,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.Executors
 
 /** Запрос подтверждения ключа хоста: показываем отпечаток, пользователь решает. */
-class HostKeyPrompt(val server: Server, val changed: Boolean, val fingerprint: String, val keyType: String, val key: String) {
+class HostKeyPrompt(val server: Server, val changed: Boolean, val fingerprint: String, val keyType: String, val key: String, val oldFingerprints: List<String>) {
     val answer = CompletableDeferred<Boolean>()
 }
 
@@ -58,11 +65,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private var connectJob: Job? = null
     private var watchJob: Job? = null
+    /** Связь оборвалась сама: переподключаться, как только это возможно. */
+    private var lost = false
+    private var visible = false
+    private var network: Network? = null
+    /** Запись вкладок на диск и закрытие оболочек идут по очереди и не в главном потоке. */
+    private val saver = Executors.newSingleThreadExecutor { Thread(it, "nexus-save").apply { isDaemon = true } }
+    private val connectivity = app.getSystemService(ConnectivityManager::class.java)
+    private val networkWatch = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: Network) { viewModelScope.launch { networkChanged(n) } }
+    }
     /** Вкладки терминала переживают смену экрана, пока соединение живо. */
     val terminals = mutableStateListOf<com.nexus.android.terminal.TerminalSession>()
     var currentTab by mutableStateOf(0)
 
-    val session = SessionStore(app)
+    val settings = Settings(app)
+    /** Показывать экран блокировки. */
+    var locked by mutableStateOf(settings.lock)
+    private var hiddenAt = 0L
+    val session = SessionStore(app, secrets)
     /** Для какого соединения вкладки уже восстановлены: до этого сохранять нечего (и затирать нельзя). */
     private var tabsFor: Connection? = null
 
@@ -70,7 +91,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (tabsFor === c) return
         tabsFor = c
         val (saved, current) = session.load(c.serverId)
-        saved.forEach { terminals.add(com.nexus.android.terminal.TerminalSession(c, it.name, it.tmux, it.history)) }
+        saved.forEach { terminals.add(com.nexus.android.terminal.TerminalSession(c, it.name, it.tmux, it.history, it.tmuxName)) }
         if (terminals.none { it.conn === c }) terminals.add(com.nexus.android.terminal.TerminalSession(c, "Терминал", false))
         currentTab = current.coerceIn(0, terminals.lastIndex)
     }
@@ -78,7 +99,79 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun saveSession() {
         val c = tabsFor ?: return
         val list = terminals.filter { it.conn === c }
-        runCatching { session.save(c.serverId, list.map { SessionStore.Tab(it.name, it.tmux, it.historyText()) }, currentTab) }
+        val current = currentTab
+        val keep = settings.history
+        saver.execute { runCatching { session.save(c.serverId, list.map { SessionStore.Tab(it.name, it.tmux, if (keep) it.historyText() else "", it.tmuxName) }, current) } }
+    }
+
+    fun setHistory(on: Boolean) {
+        settings.history = on
+        if (!on) eraseHistory()
+    }
+
+    fun eraseHistory() {
+        saver.execute { runCatching { session.eraseHistory() } }
+    }
+
+    /** Сохраняет вкладки и освобождает их оболочки: следующее соединение восстановит вкладки из файла. */
+    private fun dropTerminals() {
+        saveSession()
+        tabsFor = null
+        val old = terminals.toList()
+        terminals.clear()
+        saver.execute { old.forEach { it.close() } }
+    }
+
+    fun onForeground() {
+        visible = true
+        // Короткий уход (выбор файла, ответ на звонок) повторного входа не требует.
+        if (settings.lock && hiddenAt > 0 && SystemClock.elapsedRealtime() - hiddenAt > 30_000) locked = true
+        if (lost) retry()
+    }
+
+    fun onBackground() {
+        visible = false
+        hiddenAt = if (locked) 0 else SystemClock.elapsedRealtime()
+        saveSession()
+    }
+
+    private fun networkChanged(n: Network) {
+        val previous = network
+        network = n
+        val c = (conn as? ConnState.Connected)?.conn
+        // Прежний сокет привязан к старой сети и уже не оживёт.
+        if (previous != null && previous != n && c != null) lose(c, "Сеть изменилась")
+        else if (lost) retry()
+    }
+
+    private fun lose(c: Connection, why: String) {
+        watchJob?.cancel()
+        terminals.forEach { it.markClosed() }
+        saveSession()
+        // Ядро забывает оболочки вместе с соединением, поэтому сначала запись истории.
+        saver.execute { c.close() }
+        lost = true
+        conn = ConnState.Failed(why)
+        retry()
+    }
+
+    /** Несколько попыток с паузами. Ошибки входа и ключа хоста не повторяются. */
+    private fun retry() {
+        val server = openServer ?: return
+        if (!visible || connectJob?.isActive == true) return
+        val why = (conn as? ConnState.Failed)?.message ?: "Соединение потеряно"
+        connectJob = viewModelScope.launch {
+            var last = why
+            for ((i, pause) in RETRY_DELAYS.withIndex()) {
+                conn = ConnState.Connecting("$last. Повтор ${i + 1} из ${RETRY_DELAYS.size} через $pause с")
+                delay(pause * 1000L)
+                try { establish(server); return@launch }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: CoreException) { last = describe(e); if (e.code !in RETRY_CODES) break }
+                catch (e: Throwable) { last = e.message ?: e.toString(); break }
+            }
+            conn = ConnState.Failed(last)
+        }
     }
 
     private val chats = HashMap<String, com.nexus.android.ui.ChatState>()
@@ -119,6 +212,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // Возвращаемся туда, где были при выходе.
             if (coreReady) servers.firstOrNull { it.id == session.lastServer }?.let(::open)
         }
+        connectivity?.registerDefaultNetworkCallback(networkWatch)
         // Приложение могут выгрузить без предупреждения: история сохраняется и по ходу работы.
         viewModelScope.launch { while (true) { delay(20_000); saveSession() } }
     }
@@ -136,7 +230,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun delete(s: Server) {
         servers.removeAll { it.id == s.id }
         saveServers()
-        session.delete(s.id)
+        saver.execute { session.delete(s.id) }
         listOf(Secrets.password(s.id), Secrets.passphrase(s.id), Secrets.privateKey(s.id)).forEach(secrets::delete)
     }
 
@@ -154,36 +248,44 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun open(server: Server) {
-        if (openServer?.id != server.id) { saveSession(); tabsFor = null; disconnect(); terminals.clear(); currentTab = 0 }
+        if (openServer?.id != server.id) { dropTerminals(); disconnect(); currentTab = 0 }
         session.lastServer = server.id
         openServer = server
         if (conn !is ConnState.Connected) connect(server)
     }
 
-    fun close() { saveSession(); tabsFor = null; disconnect(); terminals.clear(); openServer = null; session.lastServer = null }
+    fun close() { dropTerminals(); disconnect(); openServer = null; session.lastServer = null }
 
     fun disconnect() {
+        lost = false
         connectJob?.cancel(); watchJob?.cancel()
-        (conn as? ConnState.Connected)?.conn?.close()
+        (conn as? ConnState.Connected)?.conn?.let { c -> saver.execute { c.close() } }
         terminals.forEach { it.markClosed() }
         conn = ConnState.Idle
     }
 
-    fun reconnect() { openServer?.let { s -> saveSession(); tabsFor = null; terminals.clear(); (conn as? ConnState.Connected)?.conn?.close(); connect(s) } }
+    fun reconnect() { openServer?.let { s -> dropTerminals(); disconnect(); connect(s) } }
 
     private fun connect(server: Server) {
         connectJob?.cancel()
         connectJob = viewModelScope.launch {
             conn = ConnState.Connecting("Подключение…")
-            try {
-                val c = doConnect(server)
-                conn = ConnState.Connected(c)
-                store.touchConnected(servers.toList(), server.id)
-                watch(c)
+            try { establish(server)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: CoreException) { conn = ConnState.Failed(describe(e))
             } catch (e: Throwable) { conn = ConnState.Failed(e.message ?: e.toString()) }
         }
+    }
+
+    private suspend fun establish(server: Server) {
+        val c = doConnect(server)
+        // Прежние вкладки сначала записываются и закрываются, иначе восстановились бы устаревшие.
+        dropTerminals()
+        withContext(saver.asCoroutineDispatcher()) {}
+        lost = false
+        conn = ConnState.Connected(c)
+        store.touchConnected(servers.toList(), server.id)
+        watch(c)
     }
 
     private fun describe(e: CoreException): String = when (e.code) {
@@ -243,7 +345,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 when {
                     e.code.startsWith("hostkey.") && e.code != "hostkey.rejected" && attempts++ < 3 -> {
                         val changed = e.code == "hostkey.changed"
-                        val p = HostKeyPrompt(server, changed, e.extra.optString("fingerprint"), e.extra.optString("keyType"), e.extra.optString("key"))
+                        val p = HostKeyPrompt(server, changed, e.extra.optString("fingerprint"), e.extra.optString("keyType"), e.extra.optString("key"),
+                            e.extra.optString("oldKeys").split(' ').filter { it.isNotEmpty() }.map(::fingerprint))
                         hostKeyPrompt = p
                         val ok = p.answer.await()
                         hostKeyPrompt = null
@@ -279,13 +382,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val alive = try { c.alive() } catch (_: Throwable) { false }
                 if (!alive) {
                     val why = try { c.lastError() } catch (_: Throwable) { null }
-                    conn = ConnState.Failed(why ?: "Соединение потеряно")
-                    terminals.forEach { it.markClosed() }
+                    lose(c, why ?: "Соединение потеряно")
                     return@launch
                 }
             }
         }
     }
 
-    override fun onCleared() { disconnect() }
+    override fun onCleared() {
+        runCatching { connectivity?.unregisterNetworkCallback(networkWatch) }
+        disconnect()
+    }
+
+    /** Отпечаток в том же виде, что у OpenSSH: SHA256 в base64 без «=». */
+    private fun fingerprint(keyBase64: String) = runCatching {
+        "SHA256:" + Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(Base64.decode(keyBase64, Base64.DEFAULT)), Base64.NO_WRAP).trimEnd('=')
+    }.getOrDefault("не удалось вычислить")
+
+    private companion object {
+        val RETRY_DELAYS = listOf(2, 5, 10)
+        val RETRY_CODES = setOf("connect", "timeout", "dns", "handshake", "lost")
+    }
 }

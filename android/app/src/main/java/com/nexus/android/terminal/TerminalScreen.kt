@@ -5,6 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.widget.Toast
+import com.nexus.android.data.Settings
+import com.nexus.android.ui.WhileVisible
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.View
@@ -43,8 +46,8 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
     val clipboard = remember { ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
 
     // Опрос ядра: обновляем экран только когда изменилась версия.
-    LaunchedEffect(session, view) {
-        val v = view ?: return@LaunchedEffect
+    WhileVisible(session, view) {
+        val v = view ?: return@WhileVisible
         var lastVersion = -1L
         var lastBell = 0
         while (true) {
@@ -68,7 +71,13 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
                 if (snap != null) { v.setSnapshot(snap); lastVersion = st.version }
                 if (st.title.isNotEmpty() && st.title != session.title) session.title = st.title
                 if (st.bell != lastBell) { if (lastBell != 0) vibrate(ctx); lastBell = st.bell }
-                st.clipboard?.let { clipboard.setPrimaryClip(ClipData.newPlainText("terminal", it)) }
+                st.clipboard?.let {
+                    if (Settings(ctx).clipboardWrite) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("terminal", it))
+                        // С Android 13 о записи в буфер сообщает сама система.
+                        if (Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, "Сервер скопировал текст в буфер обмена", Toast.LENGTH_SHORT).show()
+                    }
+                }
                 if (st.closed && !session.closed) { session.markClosed() }
             }
             delay(if (session.closed) 400 else 40)

@@ -128,7 +128,7 @@ fun AIScreen(m: AppModel, conn: Connection) {
         status[model.id] = ModelStatus(s.optBoolean("running"), s.optBoolean("external"), s.optBoolean("ready"), s.optBoolean("loading"), s.optString("log"))
     }
 
-    LaunchedEffect(conn, registry) {
+    WhileVisible(conn, registry) {
         while (registry != null) {
             for (model in models) {
                 try { refresh(model) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message }

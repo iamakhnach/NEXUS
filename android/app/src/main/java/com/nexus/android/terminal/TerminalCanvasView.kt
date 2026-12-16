@@ -341,16 +341,19 @@ class TerminalCanvasView(context: Context) : View(context) {
         val mods = (if (e.isShiftPressed) 1 else 0) or (if (e.isAltPressed) 2 else 0) or (if (e.isCtrlPressed) 4 else 0)
         if (key != null) { s.sendKey(key, mods); return true }
         if (e.keyCode in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12) { s.sendNamed("F${e.keyCode - KeyEvent.KEYCODE_F1 + 1}", mods); return true }
-        // При Ctrl и Alt система отдаёт unicodeChar = 0, поэтому символ берём без этих модификаторов.
-        val meta = e.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv()
-        val uc = e.getUnicodeChar(meta)
-        if (uc != 0 && e.keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-            val ch = String(Character.toChars(uc and KeyCharacterMap.COMBINING_ACCENT_MASK.inv()))
-            // Shift уже учтён в самом символе.
-            s.sendText(ch, mods and 1.inv())
-            return true
+        // Символ берётся без Ctrl и Alt: с ними раскладка обычно не даёт ничего.
+        var uc = e.getUnicodeChar(e.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv())
+        // Shift уже учтён в самом символе.
+        var extra = mods and 1.inv()
+        // Правый Alt (AltGr) на многих раскладках набирает отдельные символы.
+        if (e.metaState and KeyEvent.META_ALT_RIGHT_ON != 0 && !e.isCtrlPressed && e.unicodeChar != 0 && e.unicodeChar != uc) {
+            uc = e.unicodeChar; extra = 0
         }
-        return false
+        // Ctrl в нелатинской раскладке: сочетание определяется по самой клавише.
+        if (e.isCtrlPressed && uc > 127 && e.keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) uc = 'a'.code + (e.keyCode - KeyEvent.KEYCODE_A)
+        if (uc == 0 || e.keyCode == KeyEvent.KEYCODE_UNKNOWN) return false
+        s.sendText(String(Character.toChars(uc and KeyCharacterMap.COMBINING_ACCENT_MASK.inv())), extra)
+        return true
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = handleKey(event) || super.onKeyDown(keyCode, event)

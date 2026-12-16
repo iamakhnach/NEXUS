@@ -72,6 +72,19 @@ let withPhrase = connect(["privateKey": phrased, "passphrase": "test-passphrase-
 check("ключ с фразой-паролем", withPhrase["id"] is Int, "\(withPhrase)")
 if let other = withPhrase["id"] as? Int { _ = call("ssh.close", ["id": other]) }
 
+print("Ключи серверов")
+let saved = try! String(contentsOfFile: knownHosts, encoding: .utf8)
+let fields = saved.split(separator: " ")
+try! "\(fields[0]) \(fields[1]) AAAAother\n".write(toFile: knownHosts, atomically: true, encoding: .utf8)
+let changed = connect()
+check("изменившийся ключ не принимается, старый сообщается", changed["code"] as? String == "hostkey.changed" && changed["oldKeys"] as? String == "AAAAother", "\(changed)")
+try! Data([0xff, 0xfe, 0x00]).write(to: URL(fileURLWithPath: knownHosts))
+let broken = connect()
+check("нечитаемый known_hosts отменяет подключение", broken["code"] as? String == "knownhosts", "\(broken)")
+let kept = call("knownhosts.add", ["file": knownHosts, "host": "other", "port": 22, "keyType": "ssh-ed25519", "key": "AAAA"])
+check("нечитаемый known_hosts не перезаписывается", kept["ok"] == nil && (try! Data(contentsOf: URL(fileURLWithPath: knownHosts))).count == 3, "\(kept)")
+try! saved.write(toFile: knownHosts, atomically: true, encoding: .utf8)
+
 await runChannelChecks()
 runSFTPChecks()
 
