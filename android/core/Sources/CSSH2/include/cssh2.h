@@ -76,6 +76,10 @@ static inline int nx_sftp_chmod(LIBSSH2_SFTP *s, const char *path, unsigned long
 static inline int nx_sftp_mkdir(LIBSSH2_SFTP *s, const char *path, long mode) { return libssh2_sftp_mkdir_ex(s, path, (unsigned int)strlen(path), mode); }
 static inline int nx_sftp_rmdir(LIBSSH2_SFTP *s, const char *path) { return libssh2_sftp_rmdir_ex(s, path, (unsigned int)strlen(path)); }
 static inline int nx_sftp_unlink(LIBSSH2_SFTP *s, const char *path) { return libssh2_sftp_unlink_ex(s, path, (unsigned int)strlen(path)); }
+/// Переименование с заменой цели (расширение posix-rename@openssh.com).
+static inline int nx_sftp_posix_rename(LIBSSH2_SFTP *s, const char *from, const char *to) {
+    return libssh2_sftp_posix_rename_ex(s, from, strlen(from), to, strlen(to));
+}
 static inline int nx_sftp_rename(LIBSSH2_SFTP *s, const char *from, const char *to) {
     return libssh2_sftp_rename_ex(s, from, (unsigned int)strlen(from), to, (unsigned int)strlen(to),
                                   LIBSSH2_SFTP_RENAME_OVERWRITE | LIBSSH2_SFTP_RENAME_ATOMIC | LIBSSH2_SFTP_RENAME_NATIVE);

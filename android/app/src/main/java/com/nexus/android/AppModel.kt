@@ -13,6 +13,10 @@ import com.nexus.android.data.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -229,8 +233,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 args.put("extra", org.json.JSONArray(opts))
             }
             try {
-                val r = withContext(Dispatchers.IO) { NativeCore.obj("ssh.connect", args) }
-                return Connection(r.getInt("id"), server.id)
+                // Вызов ядра не прерывается. Если за это время ушли с сервера, готовое соединение сразу закрывается.
+                val r = withContext(Dispatchers.IO + NonCancellable) { NativeCore.obj("ssh.connect", args) }
+                val c = Connection(r.getInt("id"), server.id)
+                if (!currentCoroutineContext().isActive) c.close()
+                currentCoroutineContext().ensureActive()
+                return c
             } catch (e: CoreException) {
                 when {
                     e.code.startsWith("hostkey.") && e.code != "hostkey.rejected" && attempts++ < 3 -> {

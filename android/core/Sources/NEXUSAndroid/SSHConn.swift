@@ -25,6 +25,8 @@ struct ExecOutput {
 /// Один канал SSH (exec, shell или сабсистема). Данные забирает поток-насос соединения.
 final class SSHChannel: @unchecked Sendable {
     let ptr: OpaquePointer
+    /// Память канала отдана libssh2. Читать и менять только под `SSHConn.big`.
+    var freed = false
     let cond = NSCondition()
     var stdout = Data()
     var stderr = Data()
@@ -68,12 +70,15 @@ final class SSHChannel: @unchecked Sendable {
 /// Соединение с сервером: один сокет и одна сессия libssh2 на сервер, много каналов.
 /// libssh2 не потокобезопасна внутри сессии, поэтому каждый её вызов идёт под `big`,
 /// а ожидание сокета — вне блокировки. Чтение всех каналов делает один поток-насос.
+/// Указатели сессии и канала берутся только под `big` с проверкой, что они ещё не освобождены:
+/// закрыть канал или всё соединение может любой поток в любой момент.
 final class SSHConn: @unchecked Sendable {
     let id: Int
     var session: OpaquePointer?
     var sock: Int32 = -1
     let big = NSLock()
-    let openLock = NSLock()
+    /// Недоотправленный пакет libssh2 нельзя перебить другим: отправляющие операции идут по одной.
+    let sendLock = NSRecursiveLock()
     private let chanLock = NSLock()
     private var channels: [ObjectIdentifier: SSHChannel] = [:]
     private var running = false
@@ -283,10 +288,9 @@ final class SSHConn: @unchecked Sendable {
 
     func waitSocket(_ ms: Int32) {
         var events: Int16 = Int16(POLLIN)
-        if let s = session {
-            big.lock(); let dir = libssh2_session_block_directions(s); big.unlock()
-            if dir & LIBSSH2_SESSION_BLOCK_OUTBOUND != 0 { events |= Int16(POLLOUT) }
-        }
+        big.lock()
+        if let s = session, libssh2_session_block_directions(s) & LIBSSH2_SESSION_BLOCK_OUTBOUND != 0 { events |= Int16(POLLOUT) }
+        big.unlock()
         var pfd = pollfd(fd: sock, events: events, revents: 0)
         _ = poll(&pfd, 1, ms)
     }
@@ -307,9 +311,7 @@ final class SSHConn: @unchecked Sendable {
             for ch in list {
                 for stream in 0...1 {
                     while true {
-                        big.lock()
-                        let n = buf.withMemoryRebound(to: CChar.self, capacity: size) { nx_channel_read(ch.ptr, Int32(stream), $0, size) }
-                        big.unlock()
+                        guard let n = locked(ch, { p in buf.withMemoryRebound(to: CChar.self, capacity: size) { nx_channel_read(p, Int32(stream), $0, size) } }) else { break }
                         if n > 0 {
                             progressed = true
                             ch.deliver(UnsafeBufferPointer(start: buf, count: n), stream: stream)
@@ -317,16 +319,19 @@ final class SSHConn: @unchecked Sendable {
                         else { ch.markClosed(); break }
                     }
                 }
-                if !ch.eof {
-                    big.lock(); let e = libssh2_channel_eof(ch.ptr); let st = libssh2_channel_get_exit_status(ch.ptr); big.unlock()
-                    if e == 1 { progressed = true; ch.markEOF(exit: Int32(st)) }
+                if !ch.eof, let (e, st) = locked(ch, { (libssh2_channel_eof($0), libssh2_channel_get_exit_status($0)) }), e == 1 {
+                    progressed = true; ch.markEOF(exit: Int32(st))
                 }
             }
-            if Date().timeIntervalSince(lastKeep) >= Double(keepaliveSeconds) / 2, let s = session {
+            if Date().timeIntervalSince(lastKeep) >= Double(keepaliveSeconds) / 2 {
                 lastKeep = Date()
                 var next: Int32 = 0
-                big.lock(); let rc = libssh2_keepalive_send(s, &next); big.unlock()
-                if rc < 0 && rc != EAGAIN_CODE { failure = "Соединение потеряно (\(rc))"; break }
+                // Если идёт чужая отправка, keepalive не нужен: соединение и так занято.
+                if sendLock.try() {
+                    big.lock(); let rc = session.map { libssh2_keepalive_send($0, &next) } ?? 0; big.unlock()
+                    sendLock.unlock()
+                    if rc < 0 && rc != EAGAIN_CODE { failure = "Соединение потеряно (\(rc))"; break }
+                }
             }
             // Сокет закрыт сервером: poll вернёт POLLIN, а чтение даст ошибку транспорта.
             if !progressed {
@@ -338,6 +343,9 @@ final class SSHConn: @unchecked Sendable {
                     var probe: UInt8 = 0
                     let r = recv(sock, &probe, 1, Int32(MSG_PEEK | MSG_DONTWAIT))
                     if r == 0 { failure = "Соединение закрыто сервером"; break }
+                    // Пакет прочитает следующий вызов libssh2 (например ответ на keepalive без открытых каналов).
+                    // poll на такой сокет возвращается сразу, поэтому без паузы цикл крутил бы процессор.
+                    Thread.sleep(forTimeInterval: 0.05)
                 }
             }
         }
@@ -351,11 +359,21 @@ final class SSHConn: @unchecked Sendable {
 
     // MARK: Каналы
 
-    /// Повторяет вызов libssh2, пока он отвечает EAGAIN.
+    /// Вызов libssh2 над живым каналом. nil — канал или сессия уже освобождены.
+    func locked<T>(_ ch: SSHChannel, _ op: (OpaquePointer) -> T) -> T? {
+        big.lock(); defer { big.unlock() }
+        guard session != nil, !ch.freed else { return nil }
+        return op(ch.ptr)
+    }
+
+    /// Повторяет вызов libssh2, пока он отвечает EAGAIN. `op` получает живую сессию и выполняется под `big`.
     @discardableResult
-    func retry(deadline: Date? = nil, _ op: () -> Int32) throws -> Int32 {
+    func retry(deadline: Date? = nil, _ op: (OpaquePointer) -> Int32) throws -> Int32 {
         while true {
-            big.lock(); let rc = op(); big.unlock()
+            big.lock()
+            guard let s = session else { big.unlock(); throw SSHFail(code: "lost", message: lastError ?? "Соединение потеряно") }
+            let rc = op(s)
+            big.unlock()
             if rc != EAGAIN_CODE { return rc }
             if let d = deadline, Date() > d { throw SSHFail(code: "timeout", message: "Таймаут операции") }
             if !alive { throw SSHFail(code: "lost", message: lastError ?? "Соединение потеряно") }
@@ -363,55 +381,76 @@ final class SSHConn: @unchecked Sendable {
         }
     }
 
-    func openChannel() throws -> SSHChannel {
-        guard alive, let s = session else { throw SSHFail(code: "lost", message: lastError ?? "Нет соединения") }
-        openLock.lock(); defer { openLock.unlock() }
-        let deadline = Date().addingTimeInterval(30)
-        while true {
-            big.lock()
-            let c = nx_channel_open_session(s)
-            let err = c == nil ? libssh2_session_last_errno(s) : 0
-            big.unlock()
-            if let c { let ch = SSHChannel(c); register(ch); return ch }
-            if err != EAGAIN_CODE { throw SSHFail(code: "channel", message: "Не удалось открыть канал (\(err))") }
-            if Date() > deadline { throw SSHFail(code: "timeout", message: "Таймаут открытия канала") }
-            waitSocket(100)
+    /// Отправляющая операция над каналом.
+    @discardableResult
+    func retry(_ ch: SSHChannel, deadline: Date, _ op: (OpaquePointer) -> Int32) throws -> Int32 {
+        sendLock.lock(); defer { sendLock.unlock() }
+        return try retry(deadline: deadline) { _ in
+            ch.freed ? Int32(LIBSSH2_ERROR_CHANNEL_CLOSED) : op(ch.ptr)
         }
+    }
+
+    func openChannel(deadline: Date = Date().addingTimeInterval(30)) throws -> SSHChannel {
+        guard alive else { throw SSHFail(code: "lost", message: lastError ?? "Нет соединения") }
+        sendLock.lock(); defer { sendLock.unlock() }
+        var channel: OpaquePointer?
+        var err: Int32 = 0
+        try retry(deadline: deadline) { s in
+            channel = nx_channel_open_session(s)
+            err = channel == nil ? libssh2_session_last_errno(s) : 0
+            return channel == nil ? err : 0
+        }
+        guard let channel else { throw SSHFail(code: "channel", message: "Не удалось открыть канал (\(err))") }
+        let ch = SSHChannel(channel)
+        register(ch)
+        return ch
     }
 
     func closeChannel(_ ch: SSHChannel) {
         unregister(ch)
-        _ = try? retry(deadline: Date().addingTimeInterval(3)) { nx_channel_close(ch.ptr) }
-        big.lock(); libssh2_channel_free(ch.ptr); big.unlock()
+        let deadline = Date().addingTimeInterval(3)
+        _ = try? retry(ch, deadline: deadline) { nx_channel_close($0) }
+        // Если освободить не удалось, память заберёт libssh2_session_free при закрытии соединения.
+        _ = try? retry(ch, deadline: deadline) { p in
+            let rc = libssh2_channel_free(p)
+            if rc != EAGAIN_CODE { ch.freed = true }
+            return rc
+        }
     }
 
+    /// Обрывается, если минуту не уходит ни байта.
     func write(_ ch: SSHChannel, _ bytes: [UInt8]) throws {
+        sendLock.lock(); defer { sendLock.unlock() }
         var off = 0
+        var deadline = Date().addingTimeInterval(60)
         while off < bytes.count {
             guard alive else { throw SSHFail(code: "lost", message: "Соединение потеряно") }
-            big.lock()
-            let rc = bytes.withUnsafeBufferPointer { p in
-                p.baseAddress!.advanced(by: off).withMemoryRebound(to: CChar.self, capacity: bytes.count - off) {
-                    nx_channel_write(ch.ptr, $0, bytes.count - off)
+            let rc = locked(ch) { p in
+                bytes.withUnsafeBufferPointer { b in
+                    b.baseAddress!.advanced(by: off).withMemoryRebound(to: CChar.self, capacity: bytes.count - off) {
+                        nx_channel_write(p, $0, bytes.count - off)
+                    }
                 }
             }
-            big.unlock()
-            if rc > 0 { off += rc }
-            else if Int32(rc) == EAGAIN_CODE { waitSocket(50) }
-            else { throw SSHFail(code: "write", message: "Ошибка записи в канал (\(rc))") }
+            guard let rc else { throw SSHFail(code: "closed", message: "Канал закрыт") }
+            if rc > 0 { off += rc; deadline = Date().addingTimeInterval(60) }
+            else if Int32(rc) == EAGAIN_CODE {
+                if Date() > deadline { throw SSHFail(code: "timeout", message: "Таймаут отправки") }
+                waitSocket(50)
+            } else { throw SSHFail(code: "write", message: "Ошибка записи в канал (\(rc))") }
         }
     }
 
     /// Выполняет команду через удалённую оболочку.
     func exec(_ command: String, input: Data?, timeout: TimeInterval, maxOutput: Int) throws -> ExecOutput {
         let deadline = Date().addingTimeInterval(timeout)
-        let ch = try openChannel()
+        let ch = try openChannel(deadline: deadline)
         ch.maxOutput = maxOutput
         defer { closeChannel(ch) }
-        let rc = try retry(deadline: deadline) { command.withCString { nx_channel_exec(ch.ptr, $0) } }
+        let rc = try retry(ch, deadline: deadline) { p in command.withCString { nx_channel_exec(p, $0) } }
         guard rc == 0 else { throw SSHFail(code: "exec", message: "Не удалось запустить команду (\(rc))") }
         if let input, !input.isEmpty { try write(ch, [UInt8](input)) }
-        if input != nil { _ = try? retry(deadline: deadline) { nx_channel_send_eof(ch.ptr) } }
+        if input != nil { _ = try? retry(ch, deadline: deadline) { nx_channel_send_eof($0) } }
         var timedOut = false
         ch.cond.lock()
         while !ch.eof {
@@ -443,10 +482,10 @@ final class SSHConn: @unchecked Sendable {
     func teardown() {
         sftpLock.lock()
         big.lock()
-        if let h = sftp { libssh2_sftp_shutdown(h); sftp = nil }
         if let s = session {
             libssh2_session_set_blocking(s, 1)
             libssh2_session_set_timeout(s, 2000)
+            if let h = sftp { libssh2_sftp_shutdown(h); sftp = nil }
             _ = libssh2_session_disconnect_ex(s, SSH_DISCONNECT_BY_APPLICATION, "NEXUS", "")
             libssh2_session_free(s)
             session = nil

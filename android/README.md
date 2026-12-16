@@ -20,6 +20,16 @@ APK: `android/app/build/outputs/apk/release/app-release.apk`, только arm64
 
 Проверки логики ядра на Mac: `cd android/core && swift run LogicChecks`.
 
+Проверки SSH-слоя на Mac (нужен `brew install libssh2`), против локального sshd:
+
+```bash
+scripts/test-sshd.sh start /tmp/nexus-sshd
+```
+
+```bash
+cd android/core && NEXUS_TEST_SSH_DIR=/tmp/nexus-sshd swift run SSHChecks
+```
+
 ## Что есть
 
 Серверы и ключи (Android Keystore), проверка ключа хоста, терминал с вкладками, tmux и картинками
