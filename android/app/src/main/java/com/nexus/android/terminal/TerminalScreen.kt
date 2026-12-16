@@ -9,10 +9,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.View
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -129,47 +126,11 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
             }
         }
         if (session.editorOpen) InputEditor(session)
-        ExtraKeys(session, onKeyboard = { view?.showKeyboard() }, onPaste = {
+        KeyPanel(session, onKeyboard = { view?.showKeyboard() }, onPaste = {
             val t = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
             if (!t.isNullOrEmpty()) session.paste(t)
         })
     }
-}
-
-@Composable
-private fun ExtraKeys(s: TerminalSession, onKeyboard: () -> Unit, onPaste: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        K("✎", on = s.editorOpen) { s.editorOpen = !s.editorOpen; if (!s.editorOpen) onKeyboard() }
-        K("⌨") { s.editorOpen = false; onKeyboard() }
-        K("Esc") { s.sendKey(TerminalSession.Key.Esc) }
-        K("Tab") { s.sendKey(TerminalSession.Key.Tab) }
-        K(if (s.ctrl == Modifier3.Locked) "Ctrl•" else "Ctrl", on = s.ctrl.on) { s.ctrl = s.ctrl.next() }
-        K(if (s.alt == Modifier3.Locked) "Alt•" else "Alt", on = s.alt.on) { s.alt = s.alt.next() }
-        K(if (s.shift == Modifier3.Locked) "Shift•" else "Shift", on = s.shift.on) { s.shift = s.shift.next() }
-        K("←") { s.sendKey(TerminalSession.Key.Left) }
-        K("↑") { s.sendKey(TerminalSession.Key.Up) }
-        K("↓") { s.sendKey(TerminalSession.Key.Down) }
-        K("→") { s.sendKey(TerminalSession.Key.Right) }
-        K("Home") { s.sendKey(TerminalSession.Key.Home) }
-        K("End") { s.sendKey(TerminalSession.Key.End) }
-        K("PgUp") { s.sendKey(TerminalSession.Key.PgUp) }
-        K("PgDn") { s.sendKey(TerminalSession.Key.PgDn) }
-        for (c in listOf("-", "/", "|", "~", "\\", "_", "$", "&", "*", ":", ";", "\"", "'")) K(c) { s.sendText(c) }
-        K("Вставить") { onPaste() }
-    }
-}
-
-@Composable
-private fun K(label: String, on: Boolean = false, onClick: () -> Unit) {
-    val bg = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        Modifier.defaultMinSize(minWidth = 42.dp).height(36.dp).clip(RoundedCornerShape(8.dp)).background(bg).clickable { onClick() }.padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, color = fg, fontSize = 14.sp, fontFamily = FontFamily.Monospace) }
 }
 
 private fun vibrate(ctx: Context) {
