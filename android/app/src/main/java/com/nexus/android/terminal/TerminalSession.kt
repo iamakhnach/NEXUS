@@ -127,8 +127,16 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         send(b.toByteArray())
     }
 
+    /** Переводы строк приводятся к одному виду, управляющие символы удаляются: иначе вставка могла бы
+     *  сама закрыть режим вставки (ESC[201~) и выполнить команды. */
+    private fun cleanPaste(text: String) = text.replace("\r\n", "\n").replace('\r', '\n')
+        .filter { it == '\n' || it == '\t' || !it.isISOControl() }
+
+    /** Нужно ли подтверждение: без режима вставки каждый перевод строки выполняет команду. */
+    fun pasteRunsCommands(text: String) = !bracketed && cleanPaste(text).contains('\n')
+
     fun paste(text: String) {
-        val t = text.replace("\r\n", "\n").replace('\n', '\r')
+        val t = cleanPaste(text).replace('\n', '\r')
         send(if (bracketed) "\u001b[200~$t\u001b[201~".toByteArray() else t.toByteArray())
     }
 

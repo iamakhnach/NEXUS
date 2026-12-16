@@ -1,5 +1,6 @@
 package com.nexus.android.terminal
 
+import androidx.compose.foundation.verticalScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -76,6 +77,23 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
         }
     }
 
+    var pending by remember(session) { mutableStateOf<String?>(null) }
+    fun paste(text: String) { if (session.pasteRunsCommands(text)) pending = text else session.paste(text) }
+    pending?.let { text ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Вставить несколько строк?") },
+            text = {
+                Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                    Text("Каждая строка сразу выполнится на сервере.")
+                    Text(text.take(2000), Modifier.padding(top = 8.dp), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { session.paste(text); pending = null }) { Text("Вставить") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Отмена") } },
+        )
+    }
+
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0B0E14))) {
             AndroidView(
@@ -104,14 +122,14 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
                     Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
                 ) {
                     TextButton(onClick = { clipboard.setPrimaryClip(ClipData.newPlainText("terminal", text)); view?.clearSelection() }) { Text("Копировать") }
-                    TextButton(onClick = { session.paste(text); view?.clearSelection() }) { Text("Вставить") }
+                    TextButton(onClick = { paste(text); view?.clearSelection() }) { Text("Вставить") }
                     TextButton(onClick = { view?.clearSelection() }) { Text("Отмена") }
                 }
             }
         }
         ExtraKeys(session, onKeyboard = { view?.showKeyboard() }, onPaste = {
             val t = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
-            if (!t.isNullOrEmpty()) session.paste(t)
+            if (!t.isNullOrEmpty()) paste(t)
         })
     }
 }
