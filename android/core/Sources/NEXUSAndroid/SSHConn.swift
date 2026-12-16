@@ -343,6 +343,9 @@ final class SSHConn: @unchecked Sendable {
                     var probe: UInt8 = 0
                     let r = recv(sock, &probe, 1, Int32(MSG_PEEK | MSG_DONTWAIT))
                     if r == 0 { failure = "Соединение закрыто сервером"; break }
+                    // Пакет прочитает следующий вызов libssh2 (например ответ на keepalive без открытых каналов).
+                    // poll на такой сокет возвращается сразу, поэтому без паузы цикл крутил бы процессор.
+                    Thread.sleep(forTimeInterval: 0.05)
                 }
             }
         }

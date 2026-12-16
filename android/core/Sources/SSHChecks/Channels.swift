@@ -48,4 +48,14 @@ func runChannelChecks() async {
     }
     check("закрытие во время выполнения команд", true)
     _ = call("ssh.close", ["id": id])
+
+    // Соединение без открытых каналов не должно крутить процессор.
+    let idle = session()
+    _ = exec(idle, "true")
+    Thread.sleep(forTimeInterval: 9)   // дождаться keepalive и ответа сервера на него
+    let before = cpuSeconds()
+    Thread.sleep(forTimeInterval: 3)
+    let used = cpuSeconds() - before
+    check("простой без каналов не занимает процессор", used < 0.3, String(format: "%.2f с процессора за 3 с", used))
+    _ = call("ssh.close", ["id": idle])
 }
