@@ -247,6 +247,12 @@ class TerminalCanvasView(context: Context) : View(context) {
 
     // MARK: ввод
 
+    // Иначе фокус остаётся на кнопке «Назад», и Enter с физической клавиатуры закрывает сеанс.
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        post { requestFocus() }
+    }
+
     fun showKeyboard() {
         requestFocus()
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
