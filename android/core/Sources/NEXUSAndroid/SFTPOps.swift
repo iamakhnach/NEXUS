@@ -209,13 +209,31 @@ extension SSHConn {
         } catch let e as SSHFail { transfer.finish(e.message) } catch { transfer.finish("\(error)") }
     }
 
-    func sftpUpload(fd: Int32, size: Int64, remote: String, transfer: Transfer) {
+    /// Данные пишутся во временный файл рядом с целью и подменяют её только после полной передачи,
+    /// поэтому отмена, обрыв или ошибка оставляют прежний файл нетронутым.
+    func sftpUpload(fd: Int32, size: Int64, remote: String, overwrite: Bool, transfer: Transfer) {
         defer { _ = nx_close_fd(fd) }
         do {
             transfer.setTotal(size)
-            let flags = UInt(LIBSSH2_FXF_WRITE | LIBSSH2_FXF_CREAT | LIBSSH2_FXF_TRUNC)
-            let h = try openHandle(remote, dir: false, flags: flags, mode: 0o644)
-            defer { closeHandle(h) }
+            var target = remote
+            var mode: Int?
+            if let existing = try? sftpStat(remote, link: true) {
+                guard overwrite else { throw SSHFail(code: "exists", message: "Файл уже существует на сервере") }
+                // Ссылку сохраняем: заменяется файл, на который она указывает.
+                if existing.isLink { target = try sftpRealpath(remote) }
+                let real = try sftpStat(target)
+                guard !real.isDir else { throw SSHFail(code: "sftp", message: "На сервере это папка") }
+                mode = real.mode
+            }
+            let parent = (target as NSString).deletingLastPathComponent
+            let temp = (parent as NSString).appendingPathComponent(".nexus-upload-\(UUID().uuidString.prefix(8)).part")
+            var renamed = false
+            defer { if !renamed { try? sftpSimple("Не удалось удалить временный файл") { nx_sftp_unlink($0, temp) } } }
+
+            let flags = UInt(LIBSSH2_FXF_WRITE | LIBSSH2_FXF_CREAT | LIBSSH2_FXF_EXCL)
+            let h = try openHandle(temp, dir: false, flags: flags, mode: 0o644)
+            var open = true
+            defer { if open { closeHandle(h) } }
             var buf = [CChar](repeating: 0, count: 128 * 1024)
             while !transfer.cancelled {
                 let n = buf.withUnsafeMutableBytes { nx_read_fd(fd, $0.baseAddress!, $0.count) }
@@ -229,7 +247,24 @@ extension SSHConn {
                 }
                 transfer.add(n)
             }
-            transfer.finish(transfer.cancelled ? "cancelled" : nil)
+            if transfer.cancelled { transfer.finish("cancelled"); return }
+            if size > 0 && transfer.done != size { throw SSHFail(code: "local", message: "Локальный файл прочитан не полностью") }
+            let closed = try sftpCall(timeout: 30) { _ in Int(nx_sftp_close(h)) }
+            open = false
+            if closed != 0 { throw sftpFail("Сервер не подтвердил запись") }
+            if let mode { try sftpChmod(temp, mode) }
+            try replace(temp, target, exists: mode != nil)
+            renamed = true
+            transfer.finish(nil)
         } catch let e as SSHFail { transfer.finish(e.message) } catch { transfer.finish("\(error)") }
+    }
+
+    private func replace(_ temp: String, _ target: String, exists: Bool) throws {
+        if !exists { try sftpRename(temp, target); return }
+        let rc = try sftpCall { Int(nx_sftp_posix_rename($0, temp, target)) }
+        if rc == 0 { return }
+        guard rc == 8 else { throw sftpFail("Не удалось заменить файл") }   // 8 — расширения нет
+        try sftpSimple("Не удалось заменить файл") { nx_sftp_unlink($0, target) }
+        try sftpRename(temp, target)
     }
 }

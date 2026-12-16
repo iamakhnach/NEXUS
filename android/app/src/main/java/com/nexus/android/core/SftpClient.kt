@@ -42,14 +42,14 @@ class SftpClient(private val conn: Connection) {
 
     /** Скачивает файл в Uri (SAF). Дескриптор передаётся ядру, оно закроет его само. */
     suspend fun download(resolver: ContentResolver, remote: String, target: Uri, onProgress: (TransferProgress) -> Unit) {
-        val pfd = withContext(Dispatchers.IO) { resolver.openFileDescriptor(target, "w") ?: throw CoreException("local", "Не удалось открыть файл для записи") }
+        val pfd = withContext(Dispatchers.IO) { resolver.openFileDescriptor(target, "wt") ?: throw CoreException("local", "Не удалось открыть файл для записи") }
         start("sftp.download", pfd, json("remote" to remote), onProgress)
     }
 
     /** Загружает файл из Uri на сервер. */
-    suspend fun upload(resolver: ContentResolver, source: Uri, remote: String, size: Long, onProgress: (TransferProgress) -> Unit) {
+    suspend fun upload(resolver: ContentResolver, source: Uri, remote: String, size: Long, overwrite: Boolean, onProgress: (TransferProgress) -> Unit) {
         val pfd = withContext(Dispatchers.IO) { resolver.openFileDescriptor(source, "r") ?: throw CoreException("local", "Не удалось открыть файл") }
-        start("sftp.upload", pfd, json("remote" to remote, "size" to size), onProgress)
+        start("sftp.upload", pfd, json("remote" to remote, "size" to size, "overwrite" to overwrite), onProgress)
     }
 
     private suspend fun start(method: String, pfd: ParcelFileDescriptor, extra: JSONObject, onProgress: (TransferProgress) -> Unit) {

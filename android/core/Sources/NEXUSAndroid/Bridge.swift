@@ -186,10 +186,10 @@ enum Bridge {
                 guard let c = reg.conn(int("id")) else { throw SSHFail(code: "lost", message: "Нет соединения") }
                 let t = Transfer(); let tid = reg.newID(); reg.set(transfer: t, id: tid)
                 let fd = Int32(int("fd"))
-                let remote = str("remote"); let size = Int64(dbl("size"))
+                let remote = str("remote"); let size = Int64(dbl("size")); let overwrite = bool("overwrite")
                 let th = Thread {
                     if method == "sftp.download" { c.sftpDownload(remote, fd: fd, transfer: t) }
-                    else { c.sftpUpload(fd: fd, size: size, remote: remote, transfer: t) }
+                    else { c.sftpUpload(fd: fd, size: size, remote: remote, overwrite: overwrite, transfer: t) }
                 }
                 th.name = "nexus-transfer-\(tid)"; th.qualityOfService = .utility; th.start()
                 return jsonData(["transfer": tid])

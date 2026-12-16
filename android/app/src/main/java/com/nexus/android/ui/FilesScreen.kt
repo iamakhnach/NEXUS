@@ -26,18 +26,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nexus.android.FileTransfer
+import com.nexus.android.Transfers
 import com.nexus.android.core.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private class Transfer(val title: String) {
-    var done by mutableLongStateOf(0L); var total by mutableLongStateOf(0L); var error by mutableStateOf<String?>(null); var finished by mutableStateOf(false)
-    var job: Job? = null
-}
+private class Upload(val source: Uri, val name: String, val size: Long, val exists: Boolean)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,12 +50,11 @@ fun FilesScreen(conn: Connection) {
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<RemoteFile?>(null) }
     var dialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
-    val transfers = remember { mutableStateListOf<Transfer>() }
     var reload by remember { mutableIntStateOf(0) }
     var pendingDownload by remember { mutableStateOf<RemoteFile?>(null) }
     var viewer by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    LaunchedEffect(conn, path, reload) {
+    LaunchedEffect(conn, path, reload, Transfers.completed) {
         loading = true
         try {
             if (path.isEmpty()) { path = sftp.realpath("."); return@LaunchedEffect }
@@ -69,23 +66,33 @@ fun FilesScreen(conn: Connection) {
 
     fun run(block: suspend () -> Unit) { scope.launch { try { block(); reload++ } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message } } }
 
-    fun track(title: String, body: suspend (Transfer) -> Unit) {
-        val t = Transfer(title); transfers.add(t)
-        t.job = scope.launch {
-            try { body(t); t.finished = true; reload++ }
-            catch (e: CancellationException) { t.error = "Отменено"; t.finished = true }
-            catch (e: Exception) { t.error = e.message; t.finished = true }
-        }
-    }
-
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val f = pendingDownload; pendingDownload = null
-        if (uri != null && f != null) track("↓ ${f.name}") { t -> sftp.download(ctx.contentResolver, f.path(path), uri) { t.done = it.done; t.total = it.total } }
+        if (uri != null && f != null) Transfers.download(conn.serverId, sftp, ctx.applicationContext.contentResolver, f.path(path), f.name, uri)
+    }
+    fun send(uploads: List<Upload>, dir: String, overwrite: Boolean) {
+        for (u in uploads) {
+            val remote = if (dir.endsWith("/")) dir + u.name else "$dir/${u.name}"
+            Transfers.upload(conn.serverId, sftp, ctx.applicationContext.contentResolver, u.source, u.name, remote, u.size, overwrite && u.exists)
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        for (u in uris) {
-            val (name, size) = queryName(ctx, u)
-            track("↑ $name") { t -> sftp.upload(ctx.contentResolver, u, if (path.endsWith("/")) path + name else "$path/$name", size) { t.done = it.done; t.total = it.total } }
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val dir = path
+        scope.launch {
+            // Список на экране мог устареть, поэтому занятые имена проверяются на сервере.
+            val uploads = uris.map { u ->
+                val (name, size) = queryName(ctx, u)
+                val exists = try { sftp.stat(if (dir.endsWith("/")) dir + name else "$dir/$name"); true }
+                    catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                Upload(u, name, size, exists)
+            }
+            val (taken, free) = uploads.partition { it.exists }
+            send(free, dir, false)
+            if (taken.isNotEmpty()) {
+                dialog = { ConfirmDialog("Заменить файлы на сервере?", "Уже существуют: " + taken.joinToString { it.name }) { ok ->
+                    dialog = null; if (ok) send(taken, dir, true) } }
+            }
         }
     }
 
@@ -115,7 +122,7 @@ fun FilesScreen(conn: Connection) {
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp)) }
-            for (t in transfers.toList()) TransferRow(t) { transfers.remove(t) }
+            for (t in Transfers.list.filter { it.serverId == conn.serverId }) TransferRow(t) { Transfers.list.remove(t) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp, 0.dp, 8.dp, 140.dp)) {
                 if (path != "/" && path.isNotEmpty()) item {
                     FileRow(Icons.Default.ArrowUpward, "..", "На уровень выше") { path = path.trimEnd('/').substringBeforeLast('/', "/").ifEmpty { "/" } }
@@ -191,7 +198,7 @@ private fun Action(text: String, danger: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TransferRow(t: Transfer, onDismiss: () -> Unit) {
+private fun TransferRow(t: FileTransfer, onDismiss: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t.title, Modifier.weight(1f), maxLines = 1)

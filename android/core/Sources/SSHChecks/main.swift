@@ -73,6 +73,7 @@ check("ключ с фразой-паролем", withPhrase["id"] is Int, "\(wit
 if let other = withPhrase["id"] as? Int { _ = call("ssh.close", ["id": other]) }
 
 await runChannelChecks()
+runSFTPChecks()
 
 _ = call("ssh.close", ["id": id])
 print(failed == 0 ? "\nВсе проверки пройдены (\(total))" : "\nОшибок: \(failed) из \(total)")
