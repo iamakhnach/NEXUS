@@ -75,6 +75,17 @@ fun TerminalScreen(session: TerminalSession, modifier: Modifier = Modifier) {
         }
     }
 
+    session.pendingPaste?.let { text ->
+        val lines = text.count { it == '\n' } + 1
+        AlertDialog(
+            onDismissRequest = { session.pendingPaste = null },
+            title = { Text("Вставить $lines строк?") },
+            text = { Text("Строки выполнятся как команды сразу после вставки.\n\n" + text.take(400), fontFamily = FontFamily.Monospace, fontSize = 12.sp) },
+            confirmButton = { TextButton(onClick = { session.pendingPaste = null; session.paste(text, force = true) }) { Text("Вставить") } },
+            dismissButton = { TextButton(onClick = { session.pendingPaste = null }) { Text("Отмена") } },
+        )
+    }
+
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0B0E14))) {
             AndroidView(
@@ -124,8 +135,9 @@ private fun ExtraKeys(s: TerminalSession, onKeyboard: () -> Unit, onPaste: () ->
         K("⌨") { onKeyboard() }
         K("Esc") { s.sendKey(TerminalSession.Key.Esc) }
         K("Tab") { s.sendKey(TerminalSession.Key.Tab) }
-        K("Ctrl", on = s.ctrl) { s.ctrl = !s.ctrl }
-        K("Alt", on = s.alt) { s.alt = !s.alt }
+        K(if (s.ctrl == Modifier3.Locked) "Ctrl•" else "Ctrl", on = s.ctrl.on) { s.ctrl = s.ctrl.next() }
+        K(if (s.alt == Modifier3.Locked) "Alt•" else "Alt", on = s.alt.on) { s.alt = s.alt.next() }
+        K(if (s.shift == Modifier3.Locked) "Shift•" else "Shift", on = s.shift.on) { s.shift = s.shift.next() }
         K("←") { s.sendKey(TerminalSession.Key.Left) }
         K("↑") { s.sendKey(TerminalSession.Key.Up) }
         K("↓") { s.sendKey(TerminalSession.Key.Down) }

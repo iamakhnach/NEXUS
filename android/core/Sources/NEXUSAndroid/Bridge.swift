@@ -113,6 +113,13 @@ enum Bridge {
                 try s.write([UInt8](Data(base64Encoded: str("data")) ?? Data()))
                 return jsonData(["ok": true])
 
+            case "shell.input", "shell.key", "shell.paste":
+                guard let s = reg.shell(int("shell")), !s.closed else { throw SSHFail(code: "closed", message: "Сеанс закрыт") }
+                if method == "shell.input" { s.engine.sendText(str("text")) }
+                else if method == "shell.key" { return jsonData(["sent": s.engine.sendKey(str("name"), modifiers: int("mods"))]) }
+                else { return jsonData(["sent": s.engine.paste(str("text"), allowUnsafe: bool("force"))]) }
+                return jsonData(["ok": true])
+
             case "shell.resize":
                 reg.shell(int("shell"))?.resize(cols: int("cols"), rows: int("rows"), cellW: max(1, int("cellW")), cellH: max(1, int("cellH")))
                 return jsonData(["ok": true])

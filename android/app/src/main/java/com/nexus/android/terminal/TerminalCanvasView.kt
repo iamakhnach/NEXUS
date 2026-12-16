@@ -266,7 +266,8 @@ class TerminalCanvasView(context: Context) : View(context) {
             private fun replaceComposing(text: CharSequence) {
                 val ses = session ?: return
                 val t = text.toString()
-                if (composing.isNotEmpty()) repeat(composing.length) { ses.sendKey(TerminalSession.Key.Backspace) }
+                // Стираем по кодовым точкам: эмодзи занимает две единицы UTF-16, но это один символ.
+                if (composing.isNotEmpty()) repeat(composing.codePointCount(0, composing.length)) { ses.sendNamed("Backspace") }
                 if (t.isNotEmpty()) ses.sendText(t)
             }
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean { replaceComposing(text); composing = ""; return true }
@@ -302,16 +303,16 @@ class TerminalCanvasView(context: Context) : View(context) {
             KeyEvent.KEYCODE_INSERT -> TerminalSession.Key.Ins
             else -> null
         }
-        if (key != null) { s.sendKey(key); return true }
-        val uc = e.unicodeChar
+        val mods = (if (e.isShiftPressed) 1 else 0) or (if (e.isAltPressed) 2 else 0) or (if (e.isCtrlPressed) 4 else 0)
+        if (key != null) { s.sendKey(key, mods); return true }
+        if (e.keyCode in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12) { s.sendNamed("F${e.keyCode - KeyEvent.KEYCODE_F1 + 1}", mods); return true }
+        // При Ctrl и Alt система отдаёт unicodeChar = 0, поэтому символ берём без этих модификаторов.
+        val meta = e.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv()
+        val uc = e.getUnicodeChar(meta)
         if (uc != 0 && e.keyCode != KeyEvent.KEYCODE_UNKNOWN) {
             val ch = String(Character.toChars(uc and KeyCharacterMap.COMBINING_ACCENT_MASK.inv()))
-            val prevCtrl = s.ctrl; val prevAlt = s.alt
-            if (e.isCtrlPressed) s.ctrl = true
-            if (e.isAltPressed) s.alt = true
-            s.sendText(ch)
-            if (!e.isCtrlPressed) s.ctrl = prevCtrl
-            if (!e.isAltPressed) s.alt = prevAlt
+            // Shift уже учтён в самом символе.
+            s.sendText(ch, mods and 1.inv())
             return true
         }
         return false

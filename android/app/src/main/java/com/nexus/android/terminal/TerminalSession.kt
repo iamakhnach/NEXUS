@@ -1,6 +1,5 @@
 package com.nexus.android.terminal
 
-import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,17 +7,29 @@ import com.nexus.android.core.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 const val TMUX_COMMAND = "if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s nexus; else echo 'tmux не установлен на сервере, открываю обычную оболочку'; exec \"\${SHELL:-/bin/sh}\" -l; fi"
+
+/** Модификатор: выключен, на одно нажатие, закреплён. */
+enum class Modifier3 {
+    Off, Once, Locked;
+    val on get() = this != Off
+    fun next() = when (this) { Off -> Once; Once -> Locked; Locked -> Off }
+    fun used() = if (this == Once) Off else this
+}
 
 /** Вкладка терминала: оболочка на сервере и состояние ввода. Рисует её TerminalCanvasView. */
 class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean, private var history: String = "") {
     var title by mutableStateOf(name)
     var closed by mutableStateOf(false)
     var failure by mutableStateOf<String?>(null)
-    var ctrl by mutableStateOf(false)
-    var alt by mutableStateOf(false)
+    var ctrl by mutableStateOf(Modifier3.Off)
+    var alt by mutableStateOf(Modifier3.Off)
+    var shift by mutableStateOf(Modifier3.Off)
+    /** Вставка, ожидающая подтверждения пользователя. */
+    var pendingPaste by mutableStateOf<String?>(null)
 
     @Volatile var shellId = -1
     @Volatile var appCursor = false
@@ -80,48 +91,51 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         writer.execute { runCatching { NativeCore.obj("shell.mouse", json("shell" to sid, "action" to action, "col" to col, "row" to row)) } }
     }
 
-    fun send(bytes: ByteArray) {
-        if (shellId < 0 || closed || bytes.isEmpty()) return
+    /** Все виды ввода идут по одной очереди: иначе клавиши и текст могут поменяться местами. */
+    private fun input(method: String, args: JSONObject, done: (JSONObject) -> Unit = {}) {
+        if (shellId < 0 || closed) return
         val sid = shellId
         val back = scrollOffset > 0
         writer.execute {
             runCatching {
                 if (back) { NativeCore.obj("shell.scroll", json("shell" to sid, "bottom" to true)); scrollOffset = 0 }
-                NativeCore.obj("shell.write", json("shell" to sid, "data" to Base64.encodeToString(bytes, Base64.NO_WRAP)))
+                done(NativeCore.obj(method, args.put("shell", sid)))
             }
         }
     }
 
-    /** Текст с экранной клавиатуры. Учитывает залипшие Ctrl и Alt. */
-    fun sendText(text: String) {
-        var out = text.toByteArray(Charsets.UTF_8)
-        if (ctrl && text.length == 1) {
-            val c = text[0]
-            val code = when (c) { in 'a'..'z' -> c - 'a' + 1; in 'A'..'Z' -> c - 'A' + 1; '[' -> 27; '\\' -> 28; ']' -> 29; ' ', '@' -> 0; '^' -> 30; '_', '/' -> 31; else -> -1 }
-            if (code >= 0) out = byteArrayOf(code.toByte())
-        }
-        if (alt) out = byteArrayOf(0x1b) + out
-        if (ctrl || alt) { ctrl = false; alt = false }
-        send(out)
+    private fun modifierBits(): Int = (if (shift.on) 1 else 0) or (if (alt.on) 2 else 0) or (if (ctrl.on) 4 else 0)
+
+    /** Однократные модификаторы действуют на одно нажатие, закреплённые остаются. */
+    private fun consumeModifiers(): Int {
+        val bits = modifierBits()
+        shift = shift.used(); alt = alt.used(); ctrl = ctrl.used()
+        return bits
     }
 
-    fun sendKey(key: Key) {
-        val csi = if (appCursor) "\u001bO" else "\u001b["
-        val s = when (key) {
-            Key.Esc -> "\u001b"; Key.Tab -> "\t"; Key.Enter -> "\r"; Key.Backspace -> "\u007f"
-            Key.Up -> csi + "A"; Key.Down -> csi + "B"; Key.Right -> csi + "C"; Key.Left -> csi + "D"
-            Key.Home -> csi + "H"; Key.End -> csi + "F"
-            Key.PgUp -> "\u001b[5~"; Key.PgDn -> "\u001b[6~"; Key.Del -> "\u001b[3~"; Key.Ins -> "\u001b[2~"
-            Key.ShiftTab -> "\u001b[Z"
-        }
-        val b = if (alt) "\u001b$s" else s
-        alt = false; ctrl = false
-        send(b.toByteArray())
+    /** Текст с клавиатуры. Один символ при нажатых модификаторах — это сочетание клавиш. */
+    fun sendText(text: String, extra: Int = 0) {
+        if (text.isEmpty()) return
+        if (text.codePointCount(0, text.length) == 1) {
+            var bits = consumeModifiers() or extra
+            var char = text
+            if (bits and 1 != 0) { char = text.uppercase(); if (bits == 1) bits = 0 }
+            if (bits != 0) { input("shell.key", json("name" to char, "mods" to bits)); return }
+            input("shell.input", json("text" to char))
+        } else input("shell.input", json("text" to text))
     }
 
-    fun paste(text: String) {
-        val t = text.replace("\r\n", "\n").replace('\n', '\r')
-        send(if (bracketed) "\u001b[200~$t\u001b[201~".toByteArray() else t.toByteArray())
+    fun sendKey(key: Key, extra: Int = 0) = sendNamed(key.w3c, extra or if (key == Key.ShiftTab) 1 else 0)
+
+    /** Клавиша по имени W3C: `ArrowUp`, `F5`, `Enter`… */
+    fun sendNamed(name: String, extra: Int = 0) {
+        input("shell.key", json("name" to name, "mods" to (consumeModifiers() or extra)))
+    }
+
+    /** Опасная вставка (несколько строк без bracketed paste) не уходит без подтверждения. */
+    fun paste(text: String, force: Boolean = false) {
+        if (text.isEmpty()) return
+        input("shell.paste", json("text" to text, "force" to force)) { if (!it.optBoolean("sent", true)) pendingPaste = text }
     }
 
     fun close() {
@@ -131,5 +145,9 @@ class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean,
         writer.shutdown()
     }
 
-    enum class Key { Esc, Tab, ShiftTab, Enter, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Del, Ins }
+    enum class Key(val w3c: String) {
+        Esc("Escape"), Tab("Tab"), ShiftTab("Tab"), Enter("Enter"), Backspace("Backspace"),
+        Up("ArrowUp"), Down("ArrowDown"), Left("ArrowLeft"), Right("ArrowRight"), Home("Home"), End("End"),
+        PgUp("PageUp"), PgDn("PageDown"), Del("Delete"), Ins("Insert"),
+    }
 }
