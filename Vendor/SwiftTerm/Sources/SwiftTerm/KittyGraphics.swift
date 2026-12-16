@@ -1732,7 +1732,7 @@ extension Terminal {
         }
         var st = stat()
         guard resolvedDirectory.withCString({ stat($0, &st) }) == 0,
-              (st.st_mode & S_IFMT) == S_IFDIR else {
+              (UInt32(st.st_mode) & UInt32(S_IFMT)) == UInt32(S_IFDIR) else {
             return false
         }
         let prefix = resolvedDirectory.hasSuffix("/") ? resolvedDirectory : resolvedDirectory + "/"
@@ -1758,7 +1758,7 @@ extension Terminal {
         }
 
         var st = stat()
-        guard fstat(fd, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG else { return nil }
+        guard fstat(fd, &st) == 0, (UInt32(st.st_mode) & UInt32(S_IFMT)) == UInt32(S_IFREG) else { return nil }
         shouldUnlink = deleteAfterRead
         let fileSize = Int64(st.st_size)
         let maxImageBytes = kittyMaxImageBytesLimit

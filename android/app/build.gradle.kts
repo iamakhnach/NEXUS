@@ -8,6 +8,17 @@ plugins {
 
 // Версия приложения берётся из общего файла VERSION в корне репозитория.
 val appVersion = File(rootDir.parentFile, "VERSION").readText().trim()
+// Код версии растёт вместе с номером: 1.2.3 → 10203. Без этого Android не примет обновление как более новое.
+val appVersionCode = appVersion.split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
+
+// Архитектуры APK: те, для которых собрано Swift-ядро (scripts/android/build-core.sh).
+// -PnexusAbi=arm64-v8a ограничивает список.
+val targetAbis: List<String> = providers.gradleProperty("nexusAbi").orNull?.split(",")
+    ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64").filter { File(projectDir, "src/main/jniLibs/$it/libnexuscore.so").exists() }
+        .ifEmpty { listOf("arm64-v8a") }
+
+// Постоянный ключ релизов: обновление ставится только поверх приложения с той же подписью.
+val releaseKeystore: String? = System.getenv("NEXUS_KEYSTORE")?.takeIf { it.isNotEmpty() }
 
 android {
     namespace = "com.nexus.android"
@@ -17,9 +28,27 @@ android {
         applicationId = "app.nexus.android"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
+        versionCode = appVersionCode
         versionName = appVersion
-        ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    // Отдельный APK на каждую архитектуру и, если их несколько, общий «universal».
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*targetAbis.toTypedArray())
+            isUniversalApk = targetAbis.size > 1
+        }
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = File(releaseKeystore)
+            storePassword = System.getenv("NEXUS_KEYSTORE_PASSWORD")
+            keyAlias = "nexus"
+            keyPassword = System.getenv("NEXUS_KEYSTORE_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -27,7 +56,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
     compileOptions {

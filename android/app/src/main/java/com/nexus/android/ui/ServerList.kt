@@ -114,6 +114,7 @@ private fun Header(count: Int, onProtection: () -> Unit) {
             Text(if (count == 0) "Управление серверами по SSH" else serversText(count),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        UpdateButton()
         IconButton(onClick = onProtection) { Icon(Icons.Default.Security, "Защита") }
     }
 }

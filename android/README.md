@@ -15,8 +15,18 @@ source /Users/ivanmakhnach/Projects/_Shared/Scripts/android-env.sh
 cd android && gradle :app:assembleRelease
 ```
 
-APK: `android/app/build/outputs/apk/release/app-release.apk`, только arm64-v8a, Android 7.0 и новее.
-Подписан отладочным ключом: годится для проверки, не для публикации.
+APK: `android/app/build/outputs/apk/release/`, Android 7.0 и новее. На каждую архитектуру свой файл
+(`app-arm64-v8a-release.apk` и т. д.), при нескольких архитектурах добавляется общий `app-universal-release.apk`.
+Без переменных `NEXUS_KEYSTORE` и `NEXUS_KEYSTORE_PASSWORD` APK подписан отладочным ключом: годится для проверки,
+но не ставится поверх релизной версии.
+
+Все три архитектуры (64- и 32-битный ARM, x86_64):
+
+```bash
+scripts/android/build-core.sh arm64-v8a armeabi-v7a x86_64
+```
+
+32-битный x86 не поддерживается: для него нет Swift SDK for Android.
 
 Проверки логики ядра на Mac: `cd android/core && swift run LogicChecks`.
 
@@ -29,6 +39,13 @@ scripts/test-sshd.sh start /tmp/nexus-sshd
 ```bash
 cd android/core && NEXUS_TEST_SSH_DIR=/tmp/nexus-sshd swift run SSHChecks
 ```
+
+## Обновление
+
+Приложение раз в сутки проверяет выпуски на GitHub (кнопка в шапке списка серверов проверяет сразу), скачивает APK своей
+архитектуры, сверяет контрольную сумму и отдаёт системному установщику. Android спросит подтверждение, а в первый раз
+и разрешение устанавливать приложения из NEXUS. Обновление ставится только поверх сборки с тем же ключом подписи:
+версию, собранную локально с отладочным ключом, один раз нужно удалить и поставить из выпуска.
 
 ## Что есть
 

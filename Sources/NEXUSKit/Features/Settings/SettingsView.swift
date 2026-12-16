@@ -256,6 +256,7 @@ private struct AboutSettings: View {
             row(L10n.t("about.version"), version)
             row(L10n.t("about.stage"), L10n.t("about.stage.value"))
             row(L10n.t("about.dataFolder"), AppPaths.supportDirectory().path)
+            UpdateSettings()
         }
     }
 

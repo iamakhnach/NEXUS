@@ -181,6 +181,19 @@ open build/NEXUS.app
 Первый запуск неподписанного приложения: ПКМ → «Открыть» (Gatekeeper). Для распространения — `scripts/release.sh`
 (подпись Developer ID и нотаризация, нужны учётные данные Apple; см. `docs/ARCHITECTURE.md`, «Этап 10»).
 
+## 🚚 Выпуски и обновление
+
+Тег `vX.Y.Z`, совпадающий с файлом `VERSION`, запускает [автосборку](.github/workflows/release.yml): DMG и архив для Mac
+(Apple Silicon и Intel), APK для Android (arm64-v8a, armeabi-v7a, x86_64 и universal) и `SHA256SUMS`.
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+Приложения сами проверяют [выпуски](https://github.com/iamakhnach/NEXUS/releases) раз в сутки и обновляются с вашего согласия.
+Сборка для Mac подписана ad-hoc, без Apple Developer ID: при первой установке на другом Mac Gatekeeper потребует разрешить
+запуск в настройках безопасности, а после обновления macOS может заново спросить доступ к связке ключей.
+
 ## ✅ Проверки
 
 ```bash
