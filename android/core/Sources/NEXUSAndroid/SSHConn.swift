@@ -78,7 +78,7 @@ final class SSHConn: @unchecked Sendable {
     var sock: Int32 = -1
     let big = NSLock()
     /// Недоотправленный пакет libssh2 нельзя перебить другим: отправляющие операции идут по одной.
-    private let sendLock = NSRecursiveLock()
+    let sendLock = NSRecursiveLock()
     private let chanLock = NSLock()
     private var channels: [ObjectIdentifier: SSHChannel] = [:]
     private var running = false
@@ -482,10 +482,10 @@ final class SSHConn: @unchecked Sendable {
     func teardown() {
         sftpLock.lock()
         big.lock()
-        if let h = sftp { libssh2_sftp_shutdown(h); sftp = nil }
         if let s = session {
             libssh2_session_set_blocking(s, 1)
             libssh2_session_set_timeout(s, 2000)
+            if let h = sftp { libssh2_sftp_shutdown(h); sftp = nil }
             _ = libssh2_session_disconnect_ex(s, SSH_DISCONNECT_BY_APPLICATION, "NEXUS", "")
             libssh2_session_free(s)
             session = nil
