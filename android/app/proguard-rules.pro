@@ -1,0 +1,2 @@
+-keep class com.nexus.android.core.NativeCore { *; }
+-keepclasseswithmembernames class * { native <methods>; }

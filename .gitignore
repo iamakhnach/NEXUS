@@ -8,3 +8,11 @@ build/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Android
+android/.gradle/
+android/**/build/
+android/local.properties
+android/core/.build/
+android/app/src/main/jniLibs/
+android/app/src/main/assets/

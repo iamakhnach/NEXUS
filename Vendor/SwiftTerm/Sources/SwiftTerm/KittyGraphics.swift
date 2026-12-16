@@ -3126,7 +3126,10 @@ extension Terminal {
             return nil
         }
         #else
-        return nil
+        // NEXUS: распаковщик подключает приложение (см. Portable/TerminalPortableZlib.swift).
+        let maximum = min(kittyMaxImageBytesLimit, max(0, limit))
+        guard maximum > 0, let output = TerminalPortableZlib.inflate?(Array(data), maximum), output.count <= maximum else { return nil }
+        return Data(output)
         #endif
 #endif
     }

@@ -1,0 +1,135 @@
+package com.nexus.android.terminal
+
+import android.util.Base64
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.nexus.android.core.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
+
+const val TMUX_COMMAND = "if command -v tmux >/dev/null 2>&1; then exec tmux new-session -A -s nexus; else echo 'tmux не установлен на сервере, открываю обычную оболочку'; exec \"\${SHELL:-/bin/sh}\" -l; fi"
+
+/** Вкладка терминала: оболочка на сервере и состояние ввода. Рисует её TerminalCanvasView. */
+class TerminalSession(val conn: Connection, val name: String, val tmux: Boolean, private var history: String = "") {
+    var title by mutableStateOf(name)
+    var closed by mutableStateOf(false)
+    var failure by mutableStateOf<String?>(null)
+    var ctrl by mutableStateOf(false)
+    var alt by mutableStateOf(false)
+
+    @Volatile var shellId = -1
+    @Volatile var appCursor = false
+    @Volatile var bracketed = false
+    @Volatile var mouse = false
+    @Volatile var scrollOffset = 0
+    @Volatile var cols = 0
+    @Volatile var rows = 0
+    private val writer = Executors.newSingleThreadExecutor { Thread(it, "nexus-term-write").apply { isDaemon = true } }
+
+    private val openLock = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun open(cols: Int, rows: Int, cw: Int, ch: Int) = openLock.withLock { withContext(Dispatchers.IO) {
+        if (shellId >= 0) return@withContext
+        try {
+            val a = json("id" to conn.id, "cols" to cols, "rows" to rows, "cellW" to cw, "cellH" to ch)
+            if (tmux) a.put("command", TMUX_COMMAND)
+            if (!tmux && history.isNotEmpty()) a.put("history", history)
+            shellId = NativeCore.obj("shell.open", a).getInt("shell")
+            this@TerminalSession.cols = cols; this@TerminalSession.rows = rows
+        } catch (e: Exception) { failure = e.message; closed = true }
+    } }
+
+    fun markClosed() { closed = true }
+
+    /** История для сохранения. Пока оболочка не открыта (или ядро её уже забыло), остаётся прежняя. */
+    fun historyText(): String {
+        if (tmux) return ""
+        val sid = shellId
+        if (sid >= 0) runCatching { NativeCore.obj("shell.history", json("shell" to sid)).optString("text") }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { history = it }
+        return history
+    }
+
+    suspend fun resize(cols: Int, rows: Int, cw: Int, ch: Int) {
+        if (shellId < 0 || (cols == this.cols && rows == this.rows)) return
+        this.cols = cols; this.rows = rows
+        withContext(Dispatchers.IO) { runCatching { NativeCore.obj("shell.resize", json("shell" to shellId, "cols" to cols, "rows" to rows, "cellW" to cw, "cellH" to ch)) } }
+    }
+
+    class Status(val closed: Boolean, val version: Long, val title: String, val bell: Int, val clipboard: String?, val exit: Int)
+
+    fun status(): Status {
+        val o = NativeCore.obj("shell.status", json("shell" to shellId))
+        appCursor = o.optBoolean("appCursor"); bracketed = o.optBoolean("bracketed"); mouse = o.optBoolean("mouse"); scrollOffset = o.optInt("offset")
+        return Status(o.optBoolean("closed"), o.optLong("version"), o.optString("title"), o.optInt("bell"), o.str("clipboard"), o.optInt("exit", -1))
+    }
+
+    fun snapshot(): ByteArray = NativeCore.raw("shell.snapshot", json("shell" to shellId))
+    fun imagePixels(key: Long): ByteArray = NativeCore.raw("shell.image", json("shell" to shellId, "key" to key))
+    fun selectedText(c0: Int, r0: Int, c1: Int, r1: Int): String =
+        NativeCore.obj("shell.text", json("shell" to shellId, "c0" to c0, "r0" to r0, "c1" to c1, "r1" to r1)).optString("text")
+
+    fun scroll(delta: Int) { if (shellId >= 0) writer.execute { runCatching { scrollOffset = NativeCore.obj("shell.scroll", json("shell" to shellId, "delta" to delta)).optInt("offset") } } }
+
+    /** Щелчок или колесо мыши в клетке экрана: действует, только когда программа на сервере включила мышь. */
+    fun mouseEvent(action: String, col: Int, row: Int) {
+        if (shellId < 0 || closed) return
+        val sid = shellId
+        writer.execute { runCatching { NativeCore.obj("shell.mouse", json("shell" to sid, "action" to action, "col" to col, "row" to row)) } }
+    }
+
+    fun send(bytes: ByteArray) {
+        if (shellId < 0 || closed || bytes.isEmpty()) return
+        val sid = shellId
+        val back = scrollOffset > 0
+        writer.execute {
+            runCatching {
+                if (back) { NativeCore.obj("shell.scroll", json("shell" to sid, "bottom" to true)); scrollOffset = 0 }
+                NativeCore.obj("shell.write", json("shell" to sid, "data" to Base64.encodeToString(bytes, Base64.NO_WRAP)))
+            }
+        }
+    }
+
+    /** Текст с экранной клавиатуры. Учитывает залипшие Ctrl и Alt. */
+    fun sendText(text: String) {
+        var out = text.toByteArray(Charsets.UTF_8)
+        if (ctrl && text.length == 1) {
+            val c = text[0]
+            val code = when (c) { in 'a'..'z' -> c - 'a' + 1; in 'A'..'Z' -> c - 'A' + 1; '[' -> 27; '\\' -> 28; ']' -> 29; ' ', '@' -> 0; '^' -> 30; '_', '/' -> 31; else -> -1 }
+            if (code >= 0) out = byteArrayOf(code.toByte())
+        }
+        if (alt) out = byteArrayOf(0x1b) + out
+        if (ctrl || alt) { ctrl = false; alt = false }
+        send(out)
+    }
+
+    fun sendKey(key: Key) {
+        val csi = if (appCursor) "\u001bO" else "\u001b["
+        val s = when (key) {
+            Key.Esc -> "\u001b"; Key.Tab -> "\t"; Key.Enter -> "\r"; Key.Backspace -> "\u007f"
+            Key.Up -> csi + "A"; Key.Down -> csi + "B"; Key.Right -> csi + "C"; Key.Left -> csi + "D"
+            Key.Home -> csi + "H"; Key.End -> csi + "F"
+            Key.PgUp -> "\u001b[5~"; Key.PgDn -> "\u001b[6~"; Key.Del -> "\u001b[3~"; Key.Ins -> "\u001b[2~"
+            Key.ShiftTab -> "\u001b[Z"
+        }
+        val b = if (alt) "\u001b$s" else s
+        alt = false; ctrl = false
+        send(b.toByteArray())
+    }
+
+    fun paste(text: String) {
+        val t = text.replace("\r\n", "\n").replace('\n', '\r')
+        send(if (bracketed) "\u001b[200~$t\u001b[201~".toByteArray() else t.toByteArray())
+    }
+
+    fun close() {
+        closed = true
+        val sid = shellId
+        if (sid >= 0) { shellId = -1; Thread { runCatching { NativeCore.obj("shell.close", json("shell" to sid)) } }.start() }
+        writer.shutdown()
+    }
+
+    enum class Key { Esc, Tab, ShiftTab, Enter, Backspace, Up, Down, Left, Right, Home, End, PgUp, PgDn, Del, Ins }
+}
