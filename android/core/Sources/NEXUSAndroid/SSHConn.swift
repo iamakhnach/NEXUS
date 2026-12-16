@@ -255,9 +255,12 @@ final class SSHConn: @unchecked Sendable {
         case .unknown:
             teardown()
             throw SSHFail(code: "hostkey.unknown", message: "Неизвестный ключ хоста", extra: ["fingerprint": fp, "keyType": typeName, "key": blob.base64EncodedString()])
-        case .changed:
+        case .changed(let old):
             teardown()
-            throw SSHFail(code: "hostkey.changed", message: "Ключ хоста изменился", extra: ["fingerprint": fp, "keyType": typeName, "key": blob.base64EncodedString()])
+            throw SSHFail(code: "hostkey.changed", message: "Ключ хоста изменился", extra: ["fingerprint": fp, "keyType": typeName, "key": blob.base64EncodedString(), "oldKeys": old.joined(separator: " ")])
+        case .unreadable:
+            teardown()
+            throw SSHFail(code: "knownhosts", message: "Не удалось прочитать список известных серверов: подключение отменено")
         }
     }
 

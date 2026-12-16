@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,10 +25,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /** Запрос подтверждения ключа хоста: показываем отпечаток, пользователь решает. */
-class HostKeyPrompt(val server: Server, val changed: Boolean, val fingerprint: String, val keyType: String, val key: String) {
+class HostKeyPrompt(val server: Server, val changed: Boolean, val fingerprint: String, val keyType: String, val key: String, val oldFingerprints: List<String>) {
     val answer = CompletableDeferred<Boolean>()
 }
 
@@ -325,7 +327,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 when {
                     e.code.startsWith("hostkey.") && e.code != "hostkey.rejected" && attempts++ < 3 -> {
                         val changed = e.code == "hostkey.changed"
-                        val p = HostKeyPrompt(server, changed, e.extra.optString("fingerprint"), e.extra.optString("keyType"), e.extra.optString("key"))
+                        val p = HostKeyPrompt(server, changed, e.extra.optString("fingerprint"), e.extra.optString("keyType"), e.extra.optString("key"),
+                            e.extra.optString("oldKeys").split(' ').filter { it.isNotEmpty() }.map(::fingerprint))
                         hostKeyPrompt = p
                         val ok = p.answer.await()
                         hostKeyPrompt = null
@@ -372,6 +375,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         runCatching { connectivity?.unregisterNetworkCallback(networkWatch) }
         disconnect()
     }
+
+    /** Отпечаток в том же виде, что у OpenSSH: SHA256 в base64 без «=». */
+    private fun fingerprint(keyBase64: String) = runCatching {
+        "SHA256:" + Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(Base64.decode(keyBase64, Base64.DEFAULT)), Base64.NO_WRAP).trimEnd('=')
+    }.getOrDefault("не удалось вычислить")
 
     private companion object {
         val RETRY_DELAYS = listOf(2, 5, 10)

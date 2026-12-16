@@ -1,5 +1,6 @@
 package com.nexus.android.ui
 
+import androidx.compose.foundation.clickable
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowCompat
@@ -166,6 +167,7 @@ private fun TerminalTabs(m: AppModel, conn: Connection) {
 @Composable
 fun HostKeyDialog(m: AppModel) {
     val p = m.hostKeyPrompt ?: return
+    var verified by remember(p) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { p.answer.complete(false) },
         title = { Text(if (p.changed) "Ключ хоста изменился!" else "Новый сервер") },
@@ -174,10 +176,18 @@ fun HostKeyDialog(m: AppModel) {
                 if (p.changed) Text("Ключ сервера ${p.server.host} не совпадает с сохранённым. Это может быть переустановка сервера или перехват соединения. Продолжайте только если уверены.", color = MaterialTheme.colorScheme.error)
                 else Text("Сервер ${p.server.host} подключается впервые. Сверьте отпечаток с тем, что известно вам от администратора.")
                 Text("Тип: ${p.keyType}", style = MaterialTheme.typography.bodySmall)
+                if (p.changed) {
+                    Text("Был:", style = MaterialTheme.typography.bodySmall)
+                    for (f in p.oldFingerprints) Text(f, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+                    Text("Стал:", style = MaterialTheme.typography.bodySmall)
+                }
                 Text(p.fingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+                if (p.changed) Row(Modifier.clickable { verified = !verified }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(verified, { verified = it }); Text("Я сверил новый отпечаток")
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { p.answer.complete(true) }) { Text(if (p.changed) "Доверять новому ключу" else "Доверять и подключиться") } },
+        confirmButton = { TextButton(onClick = { p.answer.complete(true) }, enabled = !p.changed || verified) { Text(if (p.changed) "Доверять новому ключу" else "Доверять и подключиться") } },
         dismissButton = { TextButton(onClick = { p.answer.complete(false) }) { Text("Отмена") } },
     )
 }
