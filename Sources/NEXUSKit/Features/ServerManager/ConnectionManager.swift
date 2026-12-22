@@ -119,6 +119,7 @@ public final class ConnectionManager: ObservableObject {
         connections[id]?.disconnect()
         try? secrets.delete(account: SecretAccount.password(id))
         try? secrets.delete(account: SecretAccount.passphrase(id))
+        try? secrets.delete(account: SecretAccount.sudo(id))
         servers.remove(id: id)
         onServerRemoved?(id)
     }

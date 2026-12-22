@@ -203,6 +203,31 @@ func runAdminChecks() async {
         check(direct.stdout.contains("прямо"))
     }
 
+    await test("sudo: запомненный пароль подставляется сам, отвергнутый забывается") {
+        let fx = try AdminFixture()
+        defer { fx.cleanup() }
+        try fx.installTools()
+        let ex = LocalShellExecutor(env: fx.env)
+        ex.env["FAKE_SUDO_NEEDPW"] = "1"
+        let store = InMemorySecretStore()
+        let id = UUID()
+        let admin = AdminRunner(executor: ex, secrets: store, serverID: id)
+
+        try admin.rememberPassword("secret")
+        let ok = try await admin.runPrivileged("echo done")
+        check(ok.ok && ok.stdout.contains("done"), "без повторного вопроса: \(ok)")
+        check(!ex.commands.contains { $0.contains("secret") }, "пароль не в командной строке")
+
+        // Слова про отказ в выводе самой команды не стирают пароль и не запускают её повторно.
+        let noisy = try await admin.runPrivileged("echo authentication failure >&2; exit 1")
+        check(noisy.exitCode == 1 && (try? store.get(account: SecretAccount.sudo(id))) == "secret", "пароль на месте")
+
+        try admin.rememberPassword("stale")
+        do { _ = try await admin.runPrivileged("echo done"); check(false, "ожидался запрос пароля") }
+        catch { check((error as? AdminError) == .needsPassword, "\(error)") }
+        check(((try? store.get(account: SecretAccount.sudo(id))) ?? nil) == nil, "отвергнутый пароль удалён")
+    }
+
     // MARK: Процессы
 
     func statLine(_ pid: Int, _ comm: String, _ state: String, _ ppid: Int, utime: Int, stime: Int, threads: Int, start: Int, rss: Int) -> String {

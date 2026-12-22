@@ -2,7 +2,8 @@ import SwiftUI
 import Combine
 
 /// Выполнение действий с повышением прав и запрос пароля sudo.
-/// Пароль вводится в окно на одно действие, передаётся серверу в stdin и нигде не сохраняется.
+/// Пароль вводится в окно и передаётся серверу в stdin. С отметкой «Запомнить» он сохраняется в Keychain,
+/// и следующие действия на этом сервере выполняются без окна; без отметки — спрашивается каждый раз.
 @MainActor
 public final class PrivilegedExecutor: ObservableObject {
     public struct Pending: Identifiable {
@@ -53,7 +54,7 @@ public final class PrivilegedExecutor: ObservableObject {
         }
     }
 
-    public func submit(password: String) {
+    public func submit(password: String, remember: Bool = false) {
         guard let p = pending, !submitting else { return }
         Task {
             submitting = true
@@ -61,19 +62,27 @@ public final class PrivilegedExecutor: ObservableObject {
             defer { submitting = false; busy = false }
             if p.inBackground {
                 // Сначала только проверяем пароль, чтобы окно не висело всё время работы команды.
-                do { _ = try await runner.runPrivileged("true", password: password, timeout: 30) }
+                do {
+                    _ = try await runner.runPrivileged("true", password: password, timeout: 30)
+                    if remember { save(password) }
+                }
                 catch AdminError.wrongPassword { passwordError = AdminError.wrongPassword.errorDescription; return }
                 catch { /* sudo может разрешать только отдельные команды: ответ даст сам запуск. */ }
                 guard pending?.id == p.id else { return }
                 pending = nil
                 passwordError = nil
                 submitting = false
-                do { p.completion(.success(try await runner.runPrivileged(p.script, password: password, timeout: p.timeout))) }
+                do {
+                    let out = try await runner.runPrivileged(p.script, password: password, timeout: p.timeout)
+                    if remember { save(password) }
+                    p.completion(.success(out))
+                }
                 catch { p.completion(.failure(error)) }
                 return
             }
             do {
                 let out = try await runner.runPrivileged(p.script, password: password, timeout: p.timeout)
+                if remember { save(password) }
                 if pending?.id == p.id { pending = nil; passwordError = nil } else if p.cancelled != nil { return }
                 p.completion(.success(out))
             } catch AdminError.wrongPassword {
@@ -83,6 +92,12 @@ public final class PrivilegedExecutor: ObservableObject {
                 p.completion(.failure(error))
             }
         }
+    }
+
+    /// Сбой Keychain не отменяет уже выполненное действие: в следующий раз окно просто появится снова.
+    private func save(_ password: String) {
+        do { try runner.rememberPassword(password) }
+        catch { Log.app.error("Keychain: \(error.localizedDescription, privacy: .public)") }
     }
 
     /// То же, что `run`, но с ожиданием результата (включая окно пароля).
@@ -115,6 +130,7 @@ struct PasswordSheet: View {
     @ObservedObject var executor: PrivilegedExecutor
     let pending: PrivilegedExecutor.Pending
     @State private var password = ""
+    @AppStorage("sudo.remember") private var remember = true
     @EnvironmentObject private var themes: ThemeStore
 
     var body: some View {
@@ -125,6 +141,9 @@ struct PasswordSheet: View {
             Text(L10n.t("admin.sudo.hint")).font(.caption).foregroundColor(p.textSecondary)
             SecureField(L10n.t("admin.sudo.password"), text: $password, onCommit: submit)
                 .textFieldStyle(.roundedBorder).frame(width: 340)
+            if executor.runner.canRememberPassword {
+                Toggle(L10n.t("admin.sudo.remember"), isOn: $remember).toggleStyle(.checkbox)
+            }
             if let e = executor.passwordError { Text(e).font(.caption).foregroundColor(p.error) }
             HStack {
                 if executor.submitting { ProgressView().controlSize(.small) }
@@ -141,7 +160,7 @@ struct PasswordSheet: View {
         guard !password.isEmpty else { return }
         let pw = password
         password = ""
-        executor.submit(password: pw)
+        executor.submit(password: pw, remember: remember)
     }
 }
 
@@ -173,7 +192,7 @@ public final class AdminWorkspace: ObservableObject {
 
     public func bundle(for connection: ServerConnection) -> AdminBundle {
         if let b = bundles[connection.id] { return b }
-        let b = AdminBundle(connection: connection)
+        let b = AdminBundle(connection: connection, secrets: connections.secretStore)
         b.power.onExpectedLoss = { [weak self] id, secs in self?.onExpectedLoss?(id, secs) }
         bundles[connection.id] = b
         return b
@@ -205,8 +224,8 @@ public final class AdminBundle {
     public let telemetry: AIInstanceTelemetryStore
     public let alerts = AIAlertCenter()
 
-    init(connection: ServerConnection) {
-        let r = AdminRunner(executor: connection)
+    init(connection: ServerConnection, secrets: SecretStore) {
+        let r = AdminRunner(executor: connection, secrets: secrets, serverID: connection.id)
         let e = PrivilegedExecutor(runner: r)
         runner = r
         executor = e

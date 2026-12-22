@@ -11,6 +11,7 @@ public protocol SecretStore: Sendable {
 public enum SecretAccount {
     public static func password(_ id: UUID) -> String { "\(id.uuidString).password" }
     public static func passphrase(_ id: UUID) -> String { "\(id.uuidString).passphrase" }
+    public static func sudo(_ id: UUID) -> String { "\(id.uuidString).sudo" }
 }
 
 public struct KeychainSecretStore: SecretStore {

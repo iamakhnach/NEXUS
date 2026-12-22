@@ -39,6 +39,9 @@ struct ServerEditorView: View {
     @State private var removeSavedSecret = false
     @State private var savedPassword = false
     @State private var savedPassphrase = false
+    @State private var sudoPassword = ""
+    @State private var savedSudo = false
+    @State private var removeSudo = false
     @State private var colorTag: ColorTag = .none
     @State private var groupsText = ""
     @State private var favorite = false
@@ -108,6 +111,13 @@ struct ServerEditorView: View {
                         Toggle(L10n.t("editor.secret.remove"), isOn: $removeSavedSecret)
                     }
                     Text(L10n.t("editor.secret.hint")).font(.caption).foregroundColor(p.textSecondary)
+                }
+                Section(L10n.t("editor.section.sudo")) {
+                    secretField(L10n.t("editor.sudo"), text: $sudoPassword, saved: savedSudo)
+                    if savedSudo {
+                        Toggle(L10n.t("editor.sudo.remove"), isOn: $removeSudo)
+                    }
+                    Text(L10n.t("editor.sudo.hint")).font(.caption).foregroundColor(p.textSecondary)
                 }
                 Section(L10n.t("editor.section.view")) {
                     Picker(L10n.t("editor.color"), selection: $colorTag) {
@@ -185,6 +195,7 @@ struct ServerEditorView: View {
             notes = p.notes; extraOptions = p.extraOptions
             savedPassword = ((try? manager.secretStore.get(account: SecretAccount.password(p.id))) ?? nil) != nil
             savedPassphrase = ((try? manager.secretStore.get(account: SecretAccount.passphrase(p.id))) ?? nil) != nil
+            savedSudo = ((try? manager.secretStore.get(account: SecretAccount.sudo(p.id))) ?? nil) != nil
         } else {
             let defaultKey = ["id_ed25519", "id_rsa", "id_ecdsa"]
                 .map { NSHomeDirectory() + "/.ssh/" + $0 }
@@ -222,6 +233,8 @@ struct ServerEditorView: View {
                 try store.delete(account: SecretAccount.password(profile.id))
                 try store.delete(account: SecretAccount.passphrase(profile.id))
             }
+            if !sudoPassword.isEmpty { try store.set(sudoPassword, account: SecretAccount.sudo(profile.id)) }
+            else if removeSudo { try store.delete(account: SecretAccount.sudo(profile.id)) }
         } catch {
             errorMessage = error.localizedDescription
             return

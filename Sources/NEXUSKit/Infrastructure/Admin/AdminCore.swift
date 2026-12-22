@@ -78,7 +78,7 @@ public struct AdminOutput: Sendable, Equatable {
 }
 
 /// Выполнение скриптов на сервере: обычное и с повышением прав через sudo.
-/// Пароль sudo нигде не сохраняется: он передаётся в stdin одной команды и забывается.
+/// Пароль sudo передаётся только в stdin команды. Хранится он лишь по просьбе пользователя и только в Keychain.
 public final class AdminRunner: @unchecked Sendable {
     private let executor: RemoteExecutor
     private let uidBox = UIDBox()
@@ -86,7 +86,39 @@ public final class AdminRunner: @unchecked Sendable {
     /// Только для проверок на локальных фикстурах: считать, что команды и так выполняются с нужными правами.
     private let assumeRoot: Bool
 
-    public init(executor: RemoteExecutor, assumeRoot: Bool = false) { self.executor = executor; self.assumeRoot = assumeRoot }
+    /// Keychain и запись сервера в нём, если пароль sudo этого сервера можно запомнить.
+    private let secrets: SecretStore?
+    private let sudoAccount: String?
+
+    public init(executor: RemoteExecutor, assumeRoot: Bool = false, secrets: SecretStore? = nil, serverID: UUID? = nil) {
+        self.executor = executor; self.assumeRoot = assumeRoot
+        self.secrets = secrets
+        self.sudoAccount = serverID.map(SecretAccount.sudo)
+    }
+
+    public var canRememberPassword: Bool { secrets != nil && sudoAccount != nil }
+
+    private var savedPassword: String? {
+        guard let secrets, let sudoAccount, let v = (try? secrets.get(account: sudoAccount)) ?? nil, !v.isEmpty else { return nil }
+        return v
+    }
+
+    public func rememberPassword(_ password: String) throws {
+        guard let secrets, let sudoAccount else { return }
+        try secrets.set(password, account: sudoAccount)
+    }
+
+    public func forgetPassword() {
+        guard let secrets, let sudoAccount else { return }
+        try? secrets.delete(account: sudoAccount)
+    }
+
+    /// Отказ именно самого sudo принять пароль. Строже, чем `classifySudo`: по этому признаку пароль
+    /// удаляется из Keychain, и похожие слова в выводе самой команды не должны его стирать.
+    static func isPasswordRejected(_ stderr: String) -> Bool {
+        let s = stderr.lowercased()
+        return s.contains("incorrect password attempt") || s.contains("sorry, try again")
+    }
 
     public static func plainCommand(_ script: String) -> String { MetricsScript.remoteCommand(for: script) }
 
@@ -125,15 +157,35 @@ public final class AdminRunner: @unchecked Sendable {
         return AdminOutput(stdout: r.stdoutString, stderr: r.stderr, exitCode: r.exitCode)
     }
 
-    /// Запуск от имени администратора. Для root — напрямую. Иначе sudo без пароля, а если он нужен —
-    /// `AdminError.needsPassword`: интерфейс запрашивает пароль и повторяет вызов с `password`.
+    /// Запуск от имени администратора. Для root — напрямую. Иначе sudo без пароля, затем с запомненным
+    /// паролем, а если его нет или он не подошёл — `AdminError.needsPassword`: интерфейс запрашивает
+    /// пароль и повторяет вызов с `password`.
     public func runPrivileged(_ script: String, password: String? = nil, timeout: TimeInterval = 60) async throws -> AdminOutput {
         if assumeRoot { return try await run(script, timeout: timeout) }
         if await currentUID() == 0 { return try await run(script, timeout: timeout) }
+        if let password { return try await sudo(script, password: password, timeout: timeout) }
+        do {
+            return try await sudo(script, password: nil, timeout: timeout)
+        } catch AdminError.needsPassword {
+            guard let saved = savedPassword else { throw AdminError.needsPassword }
+            // `sudo -n` отказал до запуска скрипта, поэтому повтор не выполнит действие дважды.
+            let out: AdminOutput
+            do { out = try await sudo(script, password: saved, timeout: timeout) }
+            catch AdminError.wrongPassword {
+                // Отвергнутый пароль забываем сразу: повторные попытки могут заблокировать учётную запись.
+                forgetPassword()
+                throw AdminError.needsPassword
+            }
+            return out
+        }
+    }
+
+    private func sudo(_ script: String, password: String?, timeout: TimeInterval) async throws -> AdminOutput {
         let cmd = Self.sudoCommand(script, usePassword: password != nil)
         let input = password.map { Data(($0 + "\n").utf8) }
         let r = try await executor.exec(cmd, input: input, timeout: timeout)
-        if r.exitCode != 0, let e = Self.classifySudo(stderr: r.stderr, exitCode: r.exitCode) { throw e }
+        if r.exitCode != 0, let e = Self.classifySudo(stderr: r.stderr, exitCode: r.exitCode),
+           e != .wrongPassword || Self.isPasswordRejected(r.stderr) { throw e }
         return AdminOutput(stdout: r.stdoutString, stderr: r.stderr, exitCode: r.exitCode)
     }
 }
